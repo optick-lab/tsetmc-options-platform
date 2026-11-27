@@ -84,6 +84,36 @@ def create_parser() -> argparse.ArgumentParser:
         help="Permit execution during market quiet hours (09:00-12:30 Asia/Tehran)",
     )
 
+    # 3. Discover Options
+    discover_parser = subparsers.add_parser(
+        "discover-options",
+        help="Discover active option contracts and resolve underlying insCodes",
+    )
+    discover_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        help="Only print planned requests and estimated duration without making network requests",
+    )
+    discover_parser.add_argument(
+        "--refetch",
+        action="store_true",
+        default=False,
+        help="Re-fetch even if raw_responses has a 200 response already",
+    )
+    discover_parser.add_argument(
+        "--force-light",
+        action="store_true",
+        default=False,
+        help="Permit execution during market quiet hours (09:00-12:30 Asia/Tehran)",
+    )
+    discover_parser.add_argument(
+        "--parse-only",
+        action="store_true",
+        default=False,
+        help="Re-parse existing stored raw responses without making any HTTP network requests",
+    )
+
     return parser
 
 
@@ -246,6 +276,19 @@ def run_cli(args=None, fetcher_instance: PoliteFetcher = None) -> int:
         print(f"  Errors:             {count_errors}")
         print("==================================================")
         return 0
+
+    elif parsed_args.command == "discover-options":
+        from crawler.discovery import run_discover_options
+
+        config = CrawlerConfig.from_env()
+        fetcher = fetcher_instance or PoliteFetcher(config=config)
+        return run_discover_options(
+            fetcher=fetcher,
+            dry_run=parsed_args.dry_run,
+            refetch=parsed_args.refetch,
+            force_light=parsed_args.force_light,
+            parse_only=parsed_args.parse_only,
+        )
 
     return 0
 

@@ -42,6 +42,14 @@ class CrawlerConfig:
                 os.getenv("CRAWLER_RATE_LIMIT_SECONDS", "300.0"),
             )
         )
+        db_host = os.getenv("CRAWLER_DB_HOST", os.getenv("DB_HOST", "localhost"))
+        if db_host == "db":
+            try:
+                import socket
+                socket.gethostbyname("db")
+            except Exception:
+                db_host = "localhost"
+
         return cls(
             base_url=os.getenv("CRAWLER_BASE_URL", "https://cdn.tsetmc.com/api").rstrip("/"),
             min_delay_seconds=delay,
@@ -56,7 +64,7 @@ class CrawlerConfig:
             quiet_hours_start=os.getenv("CRAWLER_QUIET_HOURS_START", "09:00"),
             quiet_hours_end=os.getenv("CRAWLER_QUIET_HOURS_END", "12:30"),
             quiet_hours_tz=os.getenv("CRAWLER_QUIET_HOURS_TZ", "Asia/Tehran"),
-            db_host=os.getenv("DB_HOST", "localhost"),
+            db_host=db_host,
             db_port=int(os.getenv("DB_PORT", "5440")),
             db_user=os.getenv("DB_USER", "postgres"),
             db_password=os.getenv("DB_PASSWORD", "change_me"),
