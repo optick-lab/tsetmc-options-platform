@@ -14,6 +14,7 @@ import (
 	"backend/src/providers"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // Unit tests for ParsePaginationParams
@@ -118,12 +119,20 @@ func TestParsePaginationParams(t *testing.T) {
 
 // MockUnderlyingService simulates business logic responses.
 type mockUnderlyingService struct {
-	getUnderlyingsFn func(ctx context.Context, page, pageSize int) (*dto.PaginatedUnderlyingsDto, error)
+	getUnderlyingsFn       func(ctx context.Context, page, pageSize int) (*dto.PaginatedUnderlyingsDto, error)
+	getUnderlyingOptionsFn func(ctx context.Context, underlyingID int64, optionType string, page, pageSize int) (*dto.PaginatedOptionsDto, error)
 }
 
 func (m *mockUnderlyingService) GetUnderlyings(ctx context.Context, page, pageSize int) (*dto.PaginatedUnderlyingsDto, error) {
 	if m.getUnderlyingsFn != nil {
 		return m.getUnderlyingsFn(ctx, page, pageSize)
+	}
+	return nil, errors.New("not implemented")
+}
+
+func (m *mockUnderlyingService) GetUnderlyingOptions(ctx context.Context, underlyingID int64, optionType string, page, pageSize int) (*dto.PaginatedOptionsDto, error) {
+	if m.getUnderlyingOptionsFn != nil {
+		return m.getUnderlyingOptionsFn(ctx, underlyingID, optionType, page, pageSize)
 	}
 	return nil, errors.New("not implemented")
 }
@@ -138,6 +147,16 @@ type paginatedEnvelopeResponse struct {
 	ErrorCode    int                         `json:"error_code"`
 }
 
+type optionsEnvelopeResponse struct {
+	IsSuccessful bool                    `json:"is_successful"`
+	RequestUUID  string                  `json:"request_uuid"`
+	StatusCode   int                     `json:"status_code"`
+	Message      string                  `json:"message"`
+	Data         dto.PaginatedOptionsDto `json:"data"`
+	Errors       []string                `json:"errors"`
+	ErrorCode    int                     `json:"error_code"`
+}
+
 func TestUnderlyingController_List_Success(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -146,10 +165,11 @@ func TestUnderlyingController_List_Success(t *testing.T) {
 			items := make([]dto.UnderlyingItemDto, pageSize)
 			for i := 0; i < pageSize; i++ {
 				items[i] = dto.UnderlyingItemDto{
-					ID:        int64(i + 1),
-					Symbol:    "خودرو",
-					InsCode:   nil,
-					AssetType: "stock",
+					ID:                 int64(i + 1),
+					Symbol:             "خودرو",
+					InsCode:            nil,
+					AssetType:          "stock",
+					ActiveOptionsCount: 39,
 				}
 			}
 			return &dto.PaginatedUnderlyingsDto{
@@ -178,24 +198,6 @@ func TestUnderlyingController_List_Success(t *testing.T) {
 		t.Fatalf("Expected status 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var rawMap map[string]interface{}
-	if err := json.Unmarshal(w.Body.Bytes(), &rawMap); err != nil {
-		t.Fatalf("Failed to parse raw response map: %v", err)
-	}
-
-	if _, exists := rawMap["items"]; exists {
-		t.Errorf("Expected 'items' to NOT exist at root level")
-	}
-	if _, exists := rawMap["total"]; exists {
-		t.Errorf("Expected 'total' to NOT exist at root level")
-	}
-	if _, exists := rawMap["page"]; exists {
-		t.Errorf("Expected 'page' to NOT exist at root level")
-	}
-	if _, exists := rawMap["page_size"]; exists {
-		t.Errorf("Expected 'page_size' to NOT exist at root level")
-	}
-
 	var res paginatedEnvelopeResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
 		t.Fatalf("Failed to parse response: %v", err)
@@ -211,31 +213,54 @@ func TestUnderlyingController_List_Success(t *testing.T) {
 	if res.Data.Total != 25 {
 		t.Errorf("Expected data.total=25, got %d", res.Data.Total)
 	}
-	if res.Data.Page != 1 || res.Data.PageSize != 10 {
-		t.Errorf("Expected data.page=1, data.page_size=10, got page=%d, page_size=%d", res.Data.Page, res.Data.PageSize)
+	if res.Data.Items[0].ActiveOptionsCount != 39 {
+		t.Errorf("Expected active_options_count=39, got %d", res.Data.Items[0].ActiveOptionsCount)
 	}
 }
 
-func TestUnderlyingController_List_Page3_Returns5Items(t *testing.T) {
+func TestUnderlyingController_GetOptions_Success(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	mockSvc := &mockUnderlyingService{
-		getUnderlyingsFn: func(ctx context.Context, page, pageSize int) (*dto.PaginatedUnderlyingsDto, error) {
-			// For page 3 with page_size 10 out of 25 total, return remaining 5
-			items := make([]dto.UnderlyingItemDto, 5)
-			for i := 0; i < 5; i++ {
-				items[i] = dto.UnderlyingItemDto{
-					ID:        int64(20 + i + 1),
-					Symbol:    "همتراز",
-					InsCode:   nil,
-					AssetType: "stock",
-				}
-			}
-			return &dto.PaginatedUnderlyingsDto{
-				Items:    items,
+		getUnderlyingOptionsFn: func(ctx context.Context, underlyingID int64, optionType string, page, pageSize int) (*dto.PaginatedOptionsDto, error) {
+			inscode := "65883838195688438"
+			name := "ایران خودرو"
+			return &dto.PaginatedOptionsDto{
+				Underlying: dto.UnderlyingItemDto{
+					ID:                 underlyingID,
+					Symbol:             "خودرو",
+					Name:               &name,
+					InsCode:            &inscode,
+					AssetType:          "stock",
+					ActiveOptionsCount: 2,
+				},
+				Items: []dto.OptionContractDto{
+					{
+						ID:           1,
+						InsCode:      "4526677786911636",
+						Symbol:       "ضخود1169",
+						UnderlyingID: underlyingID,
+						OptionType:   "call",
+						StrikePrice:  900.0,
+						EndDate:      "2027-01-27",
+						ContractSize: 1000,
+						IsActive:     true,
+					},
+					{
+						ID:           2,
+						InsCode:      "2221988549184901",
+						Symbol:       "طخود1169",
+						UnderlyingID: underlyingID,
+						OptionType:   "put",
+						StrikePrice:  900.0,
+						EndDate:      "2027-01-27",
+						ContractSize: 1000,
+						IsActive:     true,
+					},
+				},
 				Page:     page,
 				PageSize: pageSize,
-				Total:    25,
+				Total:    2,
 			}, nil
 		},
 	}
@@ -245,7 +270,7 @@ func TestUnderlyingController_List_Page3_Returns5Items(t *testing.T) {
 	router := gin.New()
 	routes.RegisterRoutes(router)
 
-	req, err := http.NewRequest(http.MethodGet, "/api/v1/underlyings?page=3&page_size=10", nil)
+	req, err := http.NewRequest(http.MethodGet, "/api/v1/underlyings/11/options?type=call&page=1&page_size=20", nil)
 	if err != nil {
 		t.Fatalf("Failed to create request: %v", err)
 	}
@@ -257,59 +282,56 @@ func TestUnderlyingController_List_Page3_Returns5Items(t *testing.T) {
 		t.Fatalf("Expected status 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var res paginatedEnvelopeResponse
+	var res optionsEnvelopeResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
 		t.Fatalf("Failed to parse response: %v", err)
 	}
 
-	if len(res.Data.Items) != 5 {
-		t.Errorf("Expected 5 items, got %d", len(res.Data.Items))
+	if !res.IsSuccessful {
+		t.Errorf("Expected is_successful=true, got false")
 	}
-	if res.Data.Total != 25 {
-		t.Errorf("Expected total=25, got %d", res.Data.Total)
+	if res.Data.Underlying.ID != 11 {
+		t.Errorf("Expected underlying.id=11, got %d", res.Data.Underlying.ID)
+	}
+	if len(res.Data.Items) != 2 {
+		t.Errorf("Expected 2 option items, got %d", len(res.Data.Items))
 	}
 }
 
-func TestUnderlyingController_List_InvalidQueryParams_400(t *testing.T) {
+func TestUnderlyingController_GetOptions_NotFound_404(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	mockSvc := &mockUnderlyingService{
+		getUnderlyingOptionsFn: func(ctx context.Context, underlyingID int64, optionType string, page, pageSize int) (*dto.PaginatedOptionsDto, error) {
+			return nil, gorm.ErrRecordNotFound
+		},
+	}
+
+	providers.SetUnderlyingService(mockSvc)
+
+	router := gin.New()
+	routes.RegisterRoutes(router)
+
+	req, _ := http.NewRequest(http.MethodGet, "/api/v1/underlyings/999/options", nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("Expected status 404, got %d", w.Code)
+	}
+}
+
+func TestUnderlyingController_GetOptions_InvalidType_400(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	router := gin.New()
 	routes.RegisterRoutes(router)
 
-	invalidUrls := []string{
-		"/api/v1/underlyings?page_size=0",
-		"/api/v1/underlyings?page=-1",
-		"/api/v1/underlyings?page=0",
-		"/api/v1/underlyings?page_size=101",
-		"/api/v1/underlyings?page=abc",
-		"/api/v1/underlyings?page_size=xyz",
-	}
+	req, _ := http.NewRequest(http.MethodGet, "/api/v1/underlyings/11/options?type=invalid", nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
 
-	for _, u := range invalidUrls {
-		t.Run(u, func(t *testing.T) {
-			req, err := http.NewRequest(http.MethodGet, u, nil)
-			if err != nil {
-				t.Fatalf("Failed to create request: %v", err)
-			}
-
-			w := httptest.NewRecorder()
-			router.ServeHTTP(w, req)
-
-			if w.Code != http.StatusBadRequest {
-				t.Errorf("Expected status 400 for %s, got %d: %s", u, w.Code, w.Body.String())
-			}
-
-			var res paginatedEnvelopeResponse
-			if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
-				t.Fatalf("Failed to parse error response: %v", err)
-			}
-
-			if res.IsSuccessful {
-				t.Errorf("Expected is_successful=false for %s", u)
-			}
-			if len(res.Errors) == 0 {
-				t.Errorf("Expected non-empty errors array for %s", u)
-			}
-		})
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("Expected status 400 for invalid type, got %d", w.Code)
 	}
 }

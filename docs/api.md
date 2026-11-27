@@ -76,14 +76,18 @@ Returns a paginated list of underlying instruments (stocks, ETFs, mutual funds) 
       {
         "id": 20,
         "symbol": "اخابر",
-        "ins_code": null,
-        "asset_type": "stock"
+        "name": "مخابرات ايران",
+        "ins_code": "22811176775480091",
+        "asset_type": "stock",
+        "active_options_count": 41
       },
       {
         "id": 1,
         "symbol": "اطلس",
+        "name": "صندوق اطلس",
         "ins_code": null,
-        "asset_type": "etf"
+        "asset_type": "etf",
+        "active_options_count": 0
       }
     ],
     "page": 1,
@@ -100,11 +104,89 @@ Returns a paginated list of underlying instruments (stocks, ETFs, mutual funds) 
   - `items`: Array of underlying asset records.
     - `id`: Unique surrogate identifier (bigserial).
     - `symbol`: Official Persian symbol (e.g. `خودرو`, `همتراز`).
-    - `ins_code`: TSETMC instrument code string, or `null` if not yet matched.
+    - `name`: Full formal company/fund name if resolved.
+    - `ins_code`: TSETMC instrument code string, or `null` if not yet resolved.
     - `asset_type`: Asset classification (`stock`, `etf`, `fund`).
+    - `active_options_count`: Total number of active listed option contracts on this underlying.
   - `page`: The current active page number.
   - `page_size`: The number of items requested per page.
   - `total`: Total count of underlying assets across all pages.
+
+---
+
+#### `GET /api/v1/underlyings/:id/options`
+Returns a paginated list of option contracts listed on the specified underlying asset. Supports filtering by option contract type (`call` or `put`).
+
+#### Path Parameters
+- `id` (integer, required): Unique identifier of the underlying asset.
+
+#### Query Parameters
+| Parameter | Type | Required | Default | Constraints | Description |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `page` | integer | No | `1` | `>= 1` | Page number to retrieve (1-based index). |
+| `page_size` | integer | No | `20` | `1 <= page_size <= 100` | Number of items per page. |
+| `type` | string | No | `""` | `call` or `put` | Optional filter by contract type (`call` = اختیار خرید, `put` = اختیار فروش). |
+
+#### Success Response (`200 OK`)
+```json
+{
+  "is_successful": true,
+  "request_uuid": "7a356db4-8176-4d2b-bbfa-60d7ee80d322",
+  "status_code": 200,
+  "message": "success",
+  "data": {
+    "underlying": {
+      "id": 11,
+      "symbol": "خودرو",
+      "name": "ايران خودرو",
+      "ins_code": "65883838195688438",
+      "asset_type": "stock",
+      "active_options_count": 39
+    },
+    "items": [
+      {
+        "id": 45,
+        "ins_code": "4526677786911636",
+        "symbol": "ضخود1169",
+        "name": "اختيارخ خودرو-900-1405/11/07",
+        "underlying_id": 11,
+        "option_type": "call",
+        "strike_price": 900,
+        "begin_date": "2026-10-31",
+        "end_date": "2027-01-27",
+        "contract_size": 1000,
+        "is_active": true
+      }
+    ],
+    "page": 1,
+    "page_size": 20,
+    "total": 39
+  },
+  "errors": null,
+  "error_code": 0
+}
+```
+
+#### Field Descriptions
+- `data`:
+  - `underlying`: Metadata of the parent underlying asset.
+  - `items`: Array of option contracts sorted by maturity date and strike price.
+    - `id`: Internal unique option ID.
+    - `ins_code`: TSETMC instrument code.
+    - `symbol`: Persian contract symbol (e.g. `ضخود1169`, `طخود1169`).
+    - `name`: Full Persian contract name.
+    - `underlying_id`: Reference to parent underlying asset.
+    - `option_type`: Contract derivative type (`call` or `put`).
+    - `strike_price`: Strike execution price in IRR.
+    - `begin_date`: Trading start date (ISO `YYYY-MM-DD`).
+    - `end_date`: Expiry maturity date (ISO `YYYY-MM-DD`).
+    - `contract_size`: Lot size (number of shares, usually 1000).
+    - `is_active`: Operational trading status.
+  - `page`, `page_size`, `total`: Pagination metrics.
+
+#### Error Responses
+- **`404 Not Found`**: Returned when `:id` does not match any underlying asset in `underlying_assets`.
+- **`400 Bad Request`**: Returned when `:id` is not a positive integer, or `type` is not `call` or `put`.
 
 #### Error Response (`400 Bad Request`)
 Returned when invalid pagination parameters are provided (e.g. `page < 1`, `page_size < 1`, `page_size > 100`, or non-integer values).

@@ -9,9 +9,17 @@ import (
 	"gorm.io/gorm"
 )
 
-// UnderlyingRepository defines database operations for underlying assets.
+// UnderlyingAssetWithCount embeds UnderlyingAsset with an active option count.
+type UnderlyingAssetWithCount struct {
+	models.UnderlyingAsset
+	ActiveOptionsCount int64 `gorm:"column:active_options_count"`
+}
+
+// UnderlyingRepository defines database operations for underlying assets and option contracts.
 type UnderlyingRepository interface {
-	GetPaginated(ctx context.Context, offset int, limit int) ([]models.UnderlyingAsset, int64, error)
+	GetPaginated(ctx context.Context, offset int, limit int) ([]UnderlyingAssetWithCount, int64, error)
+	GetByID(ctx context.Context, id int64) (*UnderlyingAssetWithCount, error)
+	GetOptionsByUnderlyingID(ctx context.Context, underlyingID int64, optionType string, offset int, limit int) ([]models.OptionContract, int64, error)
 }
 
 type underlyingRepository struct {
@@ -23,22 +31,70 @@ func NewUnderlyingRepository(db *gorm.DB) UnderlyingRepository {
 	return &underlyingRepository{db: db}
 }
 
-// GetPaginated retrieves underlying assets ordered by symbol ASC with total count.
-func (r *underlyingRepository) GetPaginated(ctx context.Context, offset int, limit int) ([]models.UnderlyingAsset, int64, error) {
+// GetPaginated retrieves underlying assets ordered by symbol ASC with active option count and total count.
+func (r *underlyingRepository) GetPaginated(ctx context.Context, offset int, limit int) ([]UnderlyingAssetWithCount, int64, error) {
 	if r.db == nil {
 		return nil, 0, errors.New("database connection is not initialized")
 	}
 
-	var items []models.UnderlyingAsset
+	var items []UnderlyingAssetWithCount
 	var total int64
 
-	db := r.db.WithContext(ctx).Model(&models.UnderlyingAsset{})
+	countQuery := r.db.WithContext(ctx).Model(&models.UnderlyingAsset{})
+	if err := countQuery.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	query := r.db.WithContext(ctx).Table("underlying_assets ua").
+		Select("ua.id, ua.symbol, ua.name, ua.ins_code, ua.asset_type, ua.created_at, ua.updated_at, (SELECT COUNT(*) FROM option_contracts oc WHERE oc.underlying_id = ua.id AND oc.is_active = true) AS active_options_count").
+		Order("ua.symbol ASC").
+		Offset(offset).
+		Limit(limit)
+
+	if err := query.Scan(&items).Error; err != nil {
+		return nil, 0, err
+	}
+
+	return items, total, nil
+}
+
+// GetByID retrieves a single underlying asset with active options count by ID.
+func (r *underlyingRepository) GetByID(ctx context.Context, id int64) (*UnderlyingAssetWithCount, error) {
+	if r.db == nil {
+		return nil, errors.New("database connection is not initialized")
+	}
+
+	var item UnderlyingAssetWithCount
+	err := r.db.WithContext(ctx).Table("underlying_assets ua").
+		Select("ua.id, ua.symbol, ua.name, ua.ins_code, ua.asset_type, ua.created_at, ua.updated_at, (SELECT COUNT(*) FROM option_contracts oc WHERE oc.underlying_id = ua.id AND oc.is_active = true) AS active_options_count").
+		Where("ua.id = ?", id).
+		First(&item).Error
+
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+// GetOptionsByUnderlyingID retrieves paginated option contracts for an underlying asset, optionally filtered by type.
+func (r *underlyingRepository) GetOptionsByUnderlyingID(ctx context.Context, underlyingID int64, optionType string, offset int, limit int) ([]models.OptionContract, int64, error) {
+	if r.db == nil {
+		return nil, 0, errors.New("database connection is not initialized")
+	}
+
+	var items []models.OptionContract
+	var total int64
+
+	db := r.db.WithContext(ctx).Model(&models.OptionContract{}).Where("underlying_id = ?", underlyingID)
+	if optionType != "" {
+		db = db.Where("option_type = ?", optionType)
+	}
 
 	if err := db.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
-	if err := db.Order("symbol ASC").Offset(offset).Limit(limit).Find(&items).Error; err != nil {
+	if err := db.Order("end_date ASC, strike_price ASC, symbol ASC").Offset(offset).Limit(limit).Find(&items).Error; err != nil {
 		return nil, 0, err
 	}
 

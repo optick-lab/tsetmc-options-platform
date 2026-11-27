@@ -33,6 +33,8 @@ func RegisterRoutes(router *gin.Engine) {
 		v1.HEAD("/health/db", healthController.DBHealth)
 		v1.GET("/underlyings", underlyingController.List)
 		v1.HEAD("/underlyings", underlyingController.List)
+		v1.GET("/underlyings/:id/options", underlyingController.GetOptions)
+		v1.HEAD("/underlyings/:id/options", underlyingController.GetOptions)
 		v1.GET("/raw-responses", rawResponseController.List)
 		v1.HEAD("/raw-responses", rawResponseController.List)
 		v1.GET("/raw-responses/:id/trades", rawResponseController.GetTrades)

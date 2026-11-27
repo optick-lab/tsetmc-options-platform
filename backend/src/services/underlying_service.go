@@ -7,9 +7,10 @@ import (
 	"backend/src/repositories"
 )
 
-// UnderlyingService defines business logic for underlying assets.
+// UnderlyingService defines business logic for underlying assets and option contracts.
 type UnderlyingService interface {
 	GetUnderlyings(ctx context.Context, page, pageSize int) (*dto.PaginatedUnderlyingsDto, error)
+	GetUnderlyingOptions(ctx context.Context, underlyingID int64, optionType string, page, pageSize int) (*dto.PaginatedOptionsDto, error)
 }
 
 type underlyingService struct {
@@ -21,7 +22,7 @@ func NewUnderlyingService(repo repositories.UnderlyingRepository) UnderlyingServ
 	return &underlyingService{repo: repo}
 }
 
-// GetUnderlyings computes offset and retrieves paginated underlying assets.
+// GetUnderlyings computes offset and retrieves paginated underlying assets with active option counts.
 func (s *underlyingService) GetUnderlyings(ctx context.Context, page, pageSize int) (*dto.PaginatedUnderlyingsDto, error) {
 	offset := (page - 1) * pageSize
 	assets, total, err := s.repo.GetPaginated(ctx, offset, pageSize)
@@ -32,14 +33,67 @@ func (s *underlyingService) GetUnderlyings(ctx context.Context, page, pageSize i
 	items := make([]dto.UnderlyingItemDto, len(assets))
 	for i, a := range assets {
 		items[i] = dto.UnderlyingItemDto{
-			ID:        a.ID,
-			Symbol:    a.Symbol,
-			InsCode:   a.InsCode,
-			AssetType: a.AssetType,
+			ID:                 a.ID,
+			Symbol:             a.Symbol,
+			Name:               a.Name,
+			InsCode:            a.InsCode,
+			AssetType:          a.AssetType,
+			ActiveOptionsCount: a.ActiveOptionsCount,
 		}
 	}
 
 	return &dto.PaginatedUnderlyingsDto{
+		Items:    items,
+		Page:     page,
+		PageSize: pageSize,
+		Total:    total,
+	}, nil
+}
+
+// GetUnderlyingOptions retrieves paginated options for a specific underlying asset.
+func (s *underlyingService) GetUnderlyingOptions(ctx context.Context, underlyingID int64, optionType string, page, pageSize int) (*dto.PaginatedOptionsDto, error) {
+	underlying, err := s.repo.GetByID(ctx, underlyingID)
+	if err != nil {
+		return nil, err
+	}
+
+	offset := (page - 1) * pageSize
+	contracts, total, err := s.repo.GetOptionsByUnderlyingID(ctx, underlyingID, optionType, offset, pageSize)
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]dto.OptionContractDto, len(contracts))
+	for i, c := range contracts {
+		var beginStr *string
+		if c.BeginDate != nil {
+			b := c.BeginDate.Format("2006-01-02")
+			beginStr = &b
+		}
+		items[i] = dto.OptionContractDto{
+			ID:           c.ID,
+			InsCode:      c.InsCode,
+			Symbol:       c.Symbol,
+			Name:         c.Name,
+			UnderlyingID: c.UnderlyingID,
+			OptionType:   c.OptionType,
+			StrikePrice:  c.StrikePrice,
+			BeginDate:    beginStr,
+			EndDate:      c.EndDate.Format("2006-01-02"),
+			ContractSize: c.ContractSize,
+			IsActive:     c.IsActive,
+		}
+	}
+
+	return &dto.PaginatedOptionsDto{
+		Underlying: dto.UnderlyingItemDto{
+			ID:                 underlying.ID,
+			Symbol:             underlying.Symbol,
+			Name:               underlying.Name,
+			InsCode:            underlying.InsCode,
+			AssetType:          underlying.AssetType,
+			ActiveOptionsCount: underlying.ActiveOptionsCount,
+		},
 		Items:    items,
 		Page:     page,
 		PageSize: pageSize,
