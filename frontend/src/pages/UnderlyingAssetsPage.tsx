@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { formatAssetType, toPersianDigits } from '../lib/format';
 import { getUnderlyings, PaginatedUnderlyings } from '../lib/underlyings';
 import './UnderlyingAssetsPage.css';
 
 export function UnderlyingAssetsPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const pageParam = parseInt(searchParams.get('page') || '1', 10);
   const initialPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
@@ -66,7 +67,8 @@ export function UnderlyingAssetsPage() {
               <tr>
                 <th>نماد</th>
                 <th>نوع دارایی</th>
-                <th>شناسه ابزار</th>
+                <th>قراردادهای اختیار</th>
+                <th>شناسه ابزار (insCode)</th>
               </tr>
             </thead>
             <tbody>
@@ -74,6 +76,9 @@ export function UnderlyingAssetsPage() {
                 <tr key={index} className="skeleton-row">
                   <td>
                     <div className="skeleton-line skeleton-w-sm" />
+                  </td>
+                  <td>
+                    <div className="skeleton-pill" />
                   </td>
                   <td>
                     <div className="skeleton-pill" />
@@ -102,17 +107,36 @@ export function UnderlyingAssetsPage() {
                 <tr>
                   <th>نماد</th>
                   <th>نوع دارایی</th>
-                  <th>شناسه ابزار</th>
+                  <th>قراردادهای اختیار</th>
+                  <th>شناسه ابزار (insCode)</th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="symbol-cell">{item.symbol}</td>
+                  <tr
+                    key={item.id}
+                    className="clickable-row"
+                    onClick={() => navigate(`/underlyings/${item.id}/options`)}
+                    title={`مشاهده قراردادهای اختیار ${item.symbol}`}
+                  >
+                    <td className="symbol-cell">
+                      <span>{item.symbol}</span>
+                      {item.name && <span className="name-subtext">{item.name}</span>}
+                    </td>
                     <td>
                       <span className={`type-badge ${item.asset_type.toLowerCase()}`}>
                         {formatAssetType(item.asset_type)}
                       </span>
+                    </td>
+                    <td>
+                      {item.active_options_count > 0 ? (
+                        <span className="option-count-badge has-options">
+                          {toPersianDigits(item.active_options_count)} قرارداد
+                          <span className="link-arrow">←</span>
+                        </span>
+                      ) : (
+                        <span className="option-count-badge zero">۰</span>
+                      )}
                     </td>
                     <td className="code-cell" dir="ltr">
                       {item.ins_code ? (
