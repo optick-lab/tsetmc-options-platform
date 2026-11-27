@@ -89,32 +89,53 @@ def is_block_response(status_code: int, body: str, content_type: Optional[str] =
     return False
 
 
-class RateLimiter:
-    """Enforces a minimum interval between requests for a single worker."""
+class TokenBucketLimiter:
+    """
+    Token bucket rate limiter enforcing a minimum interval between requests.
+    Capacity defaults to 1.0 token (polite single-worker pacing).
+    Tokens refill continuously at 1.0 / interval_seconds (default 300s = 1 token per 5 minutes).
+    """
 
     def __init__(
         self,
         interval_seconds: float = 300.0,
+        capacity: float = 1.0,
         time_fn: Callable[[], float] = time.monotonic,
         sleep_fn: Callable[[float], None] = time.sleep,
     ):
-        self.interval_seconds = interval_seconds
+        self.interval_seconds = max(0.001, float(interval_seconds))
+        self.capacity = float(capacity)
         self.time_fn = time_fn
         self.sleep_fn = sleep_fn
-        self.last_request_time: Optional[float] = None
+        self.fill_rate = 1.0 / self.interval_seconds
+        self.tokens = self.capacity
+        self.last_fill_time = self.time_fn()
 
     def wait(self) -> float:
-        """Waits if necessary to respect the rate limit interval. Returns waited duration."""
+        """
+        Consumes 1 token, sleeping if necessary until a token is available.
+        Returns the duration slept in seconds.
+        """
         now = self.time_fn()
+        elapsed = now - self.last_fill_time
+        self.last_fill_time = now
+        self.tokens = min(self.capacity, self.tokens + (elapsed * self.fill_rate))
+
         waited = 0.0
-        if self.last_request_time is not None:
-            elapsed = now - self.last_request_time
-            if elapsed < self.interval_seconds:
-                sleep_duration = self.interval_seconds - elapsed
-                self.sleep_fn(sleep_duration)
-                waited = sleep_duration
-        self.last_request_time = self.time_fn()
+        if self.tokens < 1.0:
+            deficit = 1.0 - self.tokens
+            wait_time = deficit / self.fill_rate
+            self.sleep_fn(wait_time)
+            waited = wait_time
+            self.tokens = 0.0
+            self.last_fill_time = self.time_fn()
+        else:
+            self.tokens -= 1.0
+
         return waited
+
+
+RateLimiter = TokenBucketLimiter
 
 
 class PoliteFetcher:
