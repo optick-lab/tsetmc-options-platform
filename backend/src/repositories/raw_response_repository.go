@@ -33,9 +33,11 @@ func (r *rawResponseRepository) GetAll(ctx context.Context) ([]dto.RawResponseLi
 
 	var items []dto.RawResponseListItemDto
 	err := r.db.WithContext(ctx).
-		Model(&models.RawResponse{}).
-		Select("id, endpoint, ins_code, http_status, is_blocked, fetched_at, LENGTH(body) as body_size, COALESCE(SUBSTRING(endpoint FROM '/GetTradeHistory/[^/]+/([0-9]{8})'), SUBSTRING(url FROM '/GetTradeHistory/[^/]+/([0-9]{8})'), SUBSTRING(endpoint FROM '([0-9]{8})')) as trade_date").
-		Order("trade_date DESC NULLS LAST, fetched_at DESC, id DESC").
+		Table("raw_responses rr").
+		Select("rr.id, rr.endpoint, rr.ins_code, COALESCE(oc.symbol, ua.symbol) as symbol, COALESCE(oc.name, ua.name) as name, rr.http_status, rr.is_blocked, rr.fetched_at, LENGTH(rr.body) as body_size, COALESCE(SUBSTRING(rr.endpoint FROM '/GetTradeHistory/[^/]+/([0-9]{8})'), SUBSTRING(rr.url FROM '/GetTradeHistory/[^/]+/([0-9]{8})'), SUBSTRING(rr.endpoint FROM '([0-9]{8})')) as trade_date").
+		Joins("LEFT JOIN option_contracts oc ON oc.ins_code = rr.ins_code").
+		Joins("LEFT JOIN underlying_assets ua ON ua.ins_code = rr.ins_code").
+		Order("trade_date DESC NULLS LAST, rr.fetched_at DESC, rr.id DESC").
 		Scan(&items).Error
 	if err != nil {
 		return nil, err

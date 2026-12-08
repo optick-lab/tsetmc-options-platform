@@ -197,9 +197,18 @@ export function UnderlyingOptionsPage() {
                 </thead>
                 <tbody>
                   {data.items.map((opt) => (
-                    <tr key={opt.id}>
-                      <td className="symbol-cell">{opt.symbol}</td>
-                      <td>{opt.name || '—'}</td>
+                    <tr key={opt.id} className={!opt.is_active ? 'expired-option-row' : ''}>
+                      <td className="symbol-cell">
+                        <span className={!opt.is_active ? 'expired-strike-text' : ''}>
+                          {opt.symbol}
+                        </span>
+                        {!opt.is_active && (
+                          <span className="expired-badge">منقضی</span>
+                        )}
+                      </td>
+                      <td className={!opt.is_active ? 'expired-strike-text' : ''}>
+                        {opt.name || '—'}
+                      </td>
                       <td>
                         <span className={`option-badge ${opt.option_type}`}>
                           {formatOptionType(opt.option_type)}

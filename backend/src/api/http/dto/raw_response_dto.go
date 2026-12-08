@@ -7,6 +7,8 @@ type RawResponseListItemDto struct {
 	ID         int64     `json:"id"`
 	Endpoint   string    `json:"endpoint"`
 	InsCode    *string   `json:"ins_code"`
+	Symbol     *string   `json:"symbol"`
+	Name       *string   `json:"name"`
 	HttpStatus int       `json:"http_status"`
 	IsBlocked  bool      `json:"is_blocked"`
 	FetchedAt  time.Time `json:"fetched_at"`

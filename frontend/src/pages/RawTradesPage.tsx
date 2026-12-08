@@ -136,7 +136,11 @@ export function RawTradesPage() {
                 >
                   <div className="response-card-header">
                     <span className="response-ins-code">
-                      {item.ins_code ? `کد: ${item.ins_code}` : 'بدون کد ابزار'}
+                      {item.symbol
+                        ? `${item.symbol}${item.name ? ` — ${item.name}` : ''}`
+                        : item.ins_code
+                        ? `کد: ${item.ins_code}`
+                        : 'بدون کد ابزار'}
                     </span>
                     <span
                       className={`response-badge ${

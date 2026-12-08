@@ -4,6 +4,8 @@ export interface RawResponseItem {
   id: number;
   endpoint: string;
   ins_code: string | null;
+  symbol: string | null;
+  name: string | null;
   http_status: number;
   is_blocked: boolean;
   fetched_at: string;

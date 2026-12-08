@@ -150,3 +150,27 @@
   color: var(--ink);
   font-weight: 500;
 }
+
+/* Expired Option Contracts (TSETMC-style strikethrough) */
+.expired-option-row td {
+  opacity: 0.72;
+  background-color: rgba(244, 245, 247, 0.55);
+}
+
+.expired-strike-text {
+  text-decoration: line-through;
+  text-decoration-color: var(--danger);
+  text-decoration-thickness: 1.5px;
+}
+
+.expired-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 8px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 600;
+  background-color: var(--danger-bg);
+  color: var(--danger);
+}
