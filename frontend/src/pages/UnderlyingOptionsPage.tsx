@@ -1,28 +1,37 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { formatAssetType, formatOptionType, formatPrice, toJalaliDate, toPersianDigits } from '../lib/format';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { formatAssetType, formatOptionType, formatPrice, isVisuallyExpired, toJalaliDate, toPersianDigits } from '../lib/format';
 import { getUnderlyingOptions, PaginatedOptions } from '../lib/underlyings';
 import './UnderlyingAssetsPage.css';
 import './UnderlyingOptionsPage.css';
 
 export function UnderlyingOptionsPage() {
+  const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const underlyingId = parseInt(id || '0', 10);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const pageParam = parseInt(searchParams.get('page') || '1', 10);
   const typeParam = (searchParams.get('type') || '') as 'call' | 'put' | '';
-
+  const statusParam = (searchParams.get('status') || '') as 'active' | 'expired' | '';
   const initialPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
 
   const [data, setData] = useState<PaginatedOptions | null>(null);
-  const [page, setPage] = useState<number>(initialPage);
-  const [pageSize] = useState<number>(20);
+  const [page, setPage] = useState(initialPage);
+  const [pageSize] = useState(40);
   const [optionType, setOptionType] = useState<'call' | 'put' | ''>(typeParam);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [status, setStatus] = useState<'active' | 'expired' | ''>(statusParam);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchData = (targetPage: number, targetType: 'call' | 'put' | '') => {
+  const syncParams = (nextPage: number, nextType: string, nextStatus: string) => {
+    const next: Record<string, string> = { page: String(nextPage) };
+    if (nextType) next.type = nextType;
+    if (nextStatus) next.status = nextStatus;
+    setSearchParams(next);
+  };
+
+  const fetchData = (targetPage: number, targetType: 'call' | 'put' | '', targetStatus: 'active' | 'expired' | '') => {
     if (!underlyingId || underlyingId < 1) {
       setError('شناسه دارایی نامعتبر است');
       setLoading(false);
@@ -31,7 +40,7 @@ export function UnderlyingOptionsPage() {
 
     setLoading(true);
     setError(null);
-    getUnderlyingOptions(underlyingId, targetPage, pageSize, targetType)
+    getUnderlyingOptions(underlyingId, targetPage, pageSize, targetType, targetStatus)
       .then((res) => {
         setData(res);
         setPage(res.page);
@@ -44,99 +53,86 @@ export function UnderlyingOptionsPage() {
   };
 
   useEffect(() => {
-    fetchData(page, optionType);
-  }, [underlyingId, page, optionType]);
+    fetchData(page, optionType, status);
+  }, [underlyingId, page, optionType, status]);
 
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
-    const newParams: Record<string, string> = { page: String(newPage) };
-    if (optionType) newParams.type = optionType;
-    setSearchParams(newParams);
+    syncParams(newPage, optionType, status);
   };
 
   const handleTypeFilter = (newType: 'call' | 'put' | '') => {
     setOptionType(newType);
     setPage(1);
-    const newParams: Record<string, string> = { page: '1' };
-    if (newType) newParams.type = newType;
-    setSearchParams(newParams);
+    syncParams(1, newType, status);
+  };
+
+  const handleStatusFilter = (newStatus: 'active' | 'expired' | '') => {
+    setStatus(newStatus);
+    setPage(1);
+    syncParams(1, optionType, newStatus);
   };
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
   const underlying = data?.underlying;
+  const titleSymbol = underlying?.symbol || '…';
 
   return (
     <div className="options-page-container">
-      {/* Header & Meta Card */}
-      <div className="options-header-card">
-        <Link to="/underlyings" className="back-link">
-          <span>→</span>
-          <span>بازگشت به فهرست دارایی‌های پایه</span>
-        </Link>
+      <Link to="/" className="back-link">
+        بازگشت به بازار
+      </Link>
 
-        <div className="options-header-main">
-          <div className="options-title-group">
-            <h1>
-              قراردادهای اختیار معامله {underlying ? underlying.symbol : ''}
-            </h1>
-            {underlying?.name && (
-              <p className="subtitle">{underlying.name}</p>
-            )}
-          </div>
-
-          {underlying && (
-            <div className="underlying-meta-chips">
-              <span className="meta-chip">
-                نوع: {formatAssetType(underlying.asset_type)}
-              </span>
-              <span className="meta-chip code" dir="ltr">
-                insCode: {underlying.ins_code || '—'}
-              </span>
-              <span className="meta-chip highlight">
-                {toPersianDigits(underlying.active_options_count)} قرارداد فعال
-              </span>
-            </div>
-          )}
-        </div>
-
-        {/* Filter Bar */}
-        <div className="filter-bar">
-          <button
-            type="button"
-            className={`filter-btn ${optionType === '' ? 'active' : ''}`}
-            onClick={() => handleTypeFilter('')}
-          >
-            همه قراردادها
-          </button>
-          <button
-            type="button"
-            className={`filter-btn ${optionType === 'call' ? 'active' : ''}`}
-            onClick={() => handleTypeFilter('call')}
-          >
-            اختیار خرید (Call)
-          </button>
-          <button
-            type="button"
-            className={`filter-btn ${optionType === 'put' ? 'active' : ''}`}
-            onClick={() => handleTypeFilter('put')}
-          >
-            اختیار فروش (Put)
-          </button>
-        </div>
+      <div className="page-heading">
+        <h1>قراردادهای اختیار {titleSymbol}</h1>
+        <p>
+          {underlying?.name
+            ? `${underlying.name} — خرید (ض) و فروش (ط). منقضی‌ها مثل دیده‌بان TSETMC خط خورده‌اند.`
+            : 'قراردادهای کشف‌شده از دیده‌بان اختیار TSETMC.'}
+        </p>
       </div>
 
-      {/* Table Card */}
+      {underlying && (
+        <div className="underlying-meta-chips">
+          <span className="meta-chip">{formatAssetType(underlying.asset_type)}</span>
+          <span className="meta-chip highlight">
+            {toPersianDigits(underlying.active_options_count)} فعال
+          </span>
+          <span className="meta-chip">
+            {toPersianDigits(underlying.expired_options_count || 0)} منقضی
+          </span>
+        </div>
+      )}
+
+      <div className="filter-bar">
+        <button type="button" className={`filter-btn ${status === '' ? 'active' : ''}`} onClick={() => handleStatusFilter('')}>
+          همه وضعیت‌ها
+        </button>
+        <button type="button" className={`filter-btn ${status === 'active' ? 'active' : ''}`} onClick={() => handleStatusFilter('active')}>
+          فقط فعال
+        </button>
+        <button type="button" className={`filter-btn ${status === 'expired' ? 'active' : ''}`} onClick={() => handleStatusFilter('expired')}>
+          فقط منقضی
+        </button>
+        <span className="filter-divider" />
+        <button type="button" className={`filter-btn ${optionType === '' ? 'active' : ''}`} onClick={() => handleTypeFilter('')}>
+          خرید و فروش
+        </button>
+        <button type="button" className={`filter-btn ${optionType === 'call' ? 'active' : ''}`} onClick={() => handleTypeFilter('call')}>
+          اختیار خرید
+        </button>
+        <button type="button" className={`filter-btn ${optionType === 'put' ? 'active' : ''}`} onClick={() => handleTypeFilter('put')}>
+          اختیار فروش
+        </button>
+      </div>
+
       <div className="table-card">
         {error && !loading && (
           <div className="state-container">
             <div className="error-card">
               <span className="error-title">خطا در بارگذاری قراردادها</span>
               <p className="error-message">{error}</p>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => fetchData(page, optionType)}
-              >
+              <button type="button" className="btn-primary" onClick={() => fetchData(page, optionType, status)}>
                 تلاش مجدد
               </button>
             </div>
@@ -144,39 +140,16 @@ export function UnderlyingOptionsPage() {
         )}
 
         {loading && (
-          <div className="table-wrapper">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>نماد اختیار</th>
-                  <th>نام قرارداد</th>
-                  <th>نوع</th>
-                  <th>قیمت اعمال (ریال)</th>
-                  <th>سررسید (شمسی)</th>
-                  <th>اندازه قرارداد</th>
-                  <th>شناسه ابزار</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Array.from({ length: 8 }).map((_, index) => (
-                  <tr key={index} className="skeleton-row">
-                    <td><div className="skeleton-line skeleton-w-sm" /></td>
-                    <td><div className="skeleton-line skeleton-w-md" /></td>
-                    <td><div className="skeleton-pill" /></td>
-                    <td><div className="skeleton-line skeleton-w-sm" /></td>
-                    <td><div className="skeleton-line skeleton-w-sm" /></td>
-                    <td><div className="skeleton-line skeleton-w-sm" /></td>
-                    <td><div className="skeleton-line skeleton-w-md" /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <div className="empty-state">در حال خواندن قراردادها از پایگاه…</div>
         )}
 
         {!loading && !error && data && data.items.length === 0 && (
           <div className="empty-state">
-            <p>هیچ قرارداد اختیاری با این مشخصات یافت نشد.</p>
+            <p>
+              {status === 'expired'
+                ? 'هنوز قرارداد منقضی‌ای برای این نماد کشف نشده. کشف منقضی از ۱۴۰۲ با دستور crawler انجام می‌شود.'
+                : 'قراردادی با این فیلتر پیدا نشد.'}
+            </p>
           </div>
         )}
 
@@ -186,27 +159,28 @@ export function UnderlyingOptionsPage() {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>نماد اختیار</th>
-                    <th>نام کامل قرارداد</th>
+                    <th>نماد</th>
+                    <th>شرح قرارداد</th>
                     <th>نوع</th>
-                    <th>قیمت اعمال (ریال)</th>
-                    <th>سررسید (شمسی)</th>
-                    <th>اندازه قرارداد</th>
-                    <th>شناسه ابزار (insCode)</th>
+                    <th>اعمال (ریال)</th>
+                    <th>سررسید</th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.items.map((opt) => (
-                    <tr key={opt.id} className={!opt.is_active ? 'expired-option-row' : ''}>
+                  {data.items.map((opt) => {
+                    const expired = isVisuallyExpired(opt.end_date, opt.is_active);
+                    return (
+                    <tr
+                      key={opt.id}
+                      className={`clickable-row ${expired ? 'expired-option-row' : ''}`}
+                      onClick={() => navigate(`/trades?ins_code=${opt.ins_code}`)}
+                    >
                       <td className="symbol-cell">
-                        <span className={!opt.is_active ? 'expired-strike-text' : ''}>
-                          {opt.symbol}
-                        </span>
-                        {!opt.is_active && (
-                          <span className="expired-badge">منقضی</span>
-                        )}
+                        <span className={expired ? 'expired-strike-text' : ''}>{opt.symbol}</span>
+                        {expired && <span className="expired-badge">منقضی</span>}
                       </td>
-                      <td className={!opt.is_active ? 'expired-strike-text' : ''}>
+                      <td className={expired ? 'expired-strike-text' : ''}>
                         {opt.name || '—'}
                       </td>
                       <td>
@@ -214,27 +188,20 @@ export function UnderlyingOptionsPage() {
                           {formatOptionType(opt.option_type)}
                         </span>
                       </td>
-                      <td className="strike-cell">
-                        {formatPrice(opt.strike_price)}
-                      </td>
-                      <td className="date-cell">
-                        {toJalaliDate(opt.end_date)}
-                      </td>
-                      <td>{toPersianDigits(opt.contract_size)}</td>
-                      <td className="code-cell" dir="ltr">
-                        {opt.ins_code}
-                      </td>
+                      <td className="strike-cell">{formatPrice(opt.strike_price)}</td>
+                      <td className="date-cell">{toJalaliDate(opt.end_date)}</td>
+                      <td className="row-hint">ریزمعاملات</td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
             <div className="pagination-bar">
               <span className="pagination-info">
-                صفحه {toPersianDigits(data.page)} از {toPersianDigits(totalPages)} (مجموع {toPersianDigits(data.total)} قرارداد)
+                {toPersianDigits(data.total)} قرارداد · صفحه {toPersianDigits(data.page)} از {toPersianDigits(totalPages)}
               </span>
-
               <div className="pagination-actions">
                 <button
                   type="button"

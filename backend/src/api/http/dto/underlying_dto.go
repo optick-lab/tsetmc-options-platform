@@ -6,8 +6,9 @@ type UnderlyingItemDto struct {
 	Symbol             string  `json:"symbol"`
 	Name               *string `json:"name,omitempty"`
 	InsCode            *string `json:"ins_code"`
-	AssetType          string  `json:"asset_type"`
-	ActiveOptionsCount int64   `json:"active_options_count"`
+	AssetType           string  `json:"asset_type"`
+	ActiveOptionsCount  int64   `json:"active_options_count"`
+	ExpiredOptionsCount int64   `json:"expired_options_count"`
 }
 
 // PaginatedUnderlyingsDto represents the paginated result of underlying assets.

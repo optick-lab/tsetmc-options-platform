@@ -119,6 +119,17 @@ func (ctrl *UnderlyingController) GetOptions(c *gin.Context) {
 		return
 	}
 
+	status := strings.ToLower(strings.TrimSpace(c.Query("status")))
+	if status != "" && status != "active" && status != "expired" {
+		response.Api(c).
+			SetStatusCode(http.StatusBadRequest).
+			SetMessage("status must be either 'active' or 'expired'").
+			SetErrors([]string{"invalid status filter"}).
+			SetErrorCode(40000).
+			Send()
+		return
+	}
+
 	pageStr := c.Query("page")
 	pageSizeStr := c.Query("page_size")
 	page, pageSize, err := ParsePaginationParams(pageStr, pageSizeStr)
@@ -137,7 +148,7 @@ func (ctrl *UnderlyingController) GetOptions(c *gin.Context) {
 		svc = providers.GetUnderlyingService()
 	}
 
-	result, err := svc.GetUnderlyingOptions(c.Request.Context(), id, optionType, page, pageSize)
+	result, err := svc.GetUnderlyingOptions(c.Request.Context(), id, optionType, status, page, pageSize)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			response.Api(c).

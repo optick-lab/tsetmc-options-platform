@@ -36,8 +36,9 @@ export interface TradesData {
   trades: TradeItem[];
 }
 
-export async function getRawResponses(): Promise<RawResponseItem[]> {
-  return apiFetch<RawResponseItem[]>('/raw-responses');
+export async function getRawResponses(insCode?: string): Promise<RawResponseItem[]> {
+  const query = insCode ? `?ins_code=${encodeURIComponent(insCode)}` : '';
+  return apiFetch<RawResponseItem[]>(`/raw-responses${query}`);
 }
 
 export async function getRawResponseTrades(id: number): Promise<TradesData> {

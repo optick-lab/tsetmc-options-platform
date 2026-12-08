@@ -10,7 +10,7 @@ import (
 // UnderlyingService defines business logic for underlying assets and option contracts.
 type UnderlyingService interface {
 	GetUnderlyings(ctx context.Context, page, pageSize int) (*dto.PaginatedUnderlyingsDto, error)
-	GetUnderlyingOptions(ctx context.Context, underlyingID int64, optionType string, page, pageSize int) (*dto.PaginatedOptionsDto, error)
+	GetUnderlyingOptions(ctx context.Context, underlyingID int64, optionType string, status string, page, pageSize int) (*dto.PaginatedOptionsDto, error)
 }
 
 type underlyingService struct {
@@ -33,12 +33,13 @@ func (s *underlyingService) GetUnderlyings(ctx context.Context, page, pageSize i
 	items := make([]dto.UnderlyingItemDto, len(assets))
 	for i, a := range assets {
 		items[i] = dto.UnderlyingItemDto{
-			ID:                 a.ID,
-			Symbol:             a.Symbol,
-			Name:               a.Name,
-			InsCode:            a.InsCode,
-			AssetType:          a.AssetType,
-			ActiveOptionsCount: a.ActiveOptionsCount,
+			ID:                  a.ID,
+			Symbol:              a.Symbol,
+			Name:                a.Name,
+			InsCode:             a.InsCode,
+			AssetType:           a.AssetType,
+			ActiveOptionsCount:  a.ActiveOptionsCount,
+			ExpiredOptionsCount: a.ExpiredOptionsCount,
 		}
 	}
 
@@ -51,14 +52,14 @@ func (s *underlyingService) GetUnderlyings(ctx context.Context, page, pageSize i
 }
 
 // GetUnderlyingOptions retrieves paginated options for a specific underlying asset.
-func (s *underlyingService) GetUnderlyingOptions(ctx context.Context, underlyingID int64, optionType string, page, pageSize int) (*dto.PaginatedOptionsDto, error) {
+func (s *underlyingService) GetUnderlyingOptions(ctx context.Context, underlyingID int64, optionType string, status string, page, pageSize int) (*dto.PaginatedOptionsDto, error) {
 	underlying, err := s.repo.GetByID(ctx, underlyingID)
 	if err != nil {
 		return nil, err
 	}
 
 	offset := (page - 1) * pageSize
-	contracts, total, err := s.repo.GetOptionsByUnderlyingID(ctx, underlyingID, optionType, offset, pageSize)
+	contracts, total, err := s.repo.GetOptionsByUnderlyingID(ctx, underlyingID, optionType, status, offset, pageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -87,12 +88,13 @@ func (s *underlyingService) GetUnderlyingOptions(ctx context.Context, underlying
 
 	return &dto.PaginatedOptionsDto{
 		Underlying: dto.UnderlyingItemDto{
-			ID:                 underlying.ID,
-			Symbol:             underlying.Symbol,
-			Name:               underlying.Name,
-			InsCode:            underlying.InsCode,
-			AssetType:          underlying.AssetType,
-			ActiveOptionsCount: underlying.ActiveOptionsCount,
+			ID:                  underlying.ID,
+			Symbol:              underlying.Symbol,
+			Name:                underlying.Name,
+			InsCode:             underlying.InsCode,
+			AssetType:           underlying.AssetType,
+			ActiveOptionsCount:  underlying.ActiveOptionsCount,
+			ExpiredOptionsCount: underlying.ExpiredOptionsCount,
 		},
 		Items:    items,
 		Page:     page,

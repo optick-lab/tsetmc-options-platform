@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"backend/src/api/http/response"
 	"backend/src/providers"
@@ -37,7 +38,8 @@ func (ctrl *RawResponseController) getService() services.RawResponseService {
 // Returns the list of stored responses without their bodies.
 func (ctrl *RawResponseController) List(c *gin.Context) {
 	svc := ctrl.getService()
-	items, err := svc.GetRawResponses(c.Request.Context())
+	insCode := strings.TrimSpace(c.Query("ins_code"))
+	items, err := svc.GetRawResponses(c.Request.Context(), insCode)
 	if err != nil {
 		response.Api(c).
 			SetStatusCode(http.StatusInternalServerError).

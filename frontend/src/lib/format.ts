@@ -70,3 +70,18 @@ export function formatOptionType(type: string): string {
   if (lower === 'put') return 'اختیار فروش';
   return type;
 }
+
+/** Display name only when it adds information beyond the ticker. */
+export function distinctName(symbol: string, name?: string | null): string | null {
+  if (!name) return null;
+  if (name.replace(/\s+/g, '') === symbol.replace(/\s+/g, '')) return null;
+  return name;
+}
+
+export function isVisuallyExpired(endDate: string, isActive: boolean): boolean {
+  if (!isActive) return true;
+  if (!endDate) return false;
+  const parsed = new Date(`${endDate}T12:00:00Z`);
+  if (isNaN(parsed.getTime())) return false;
+  return parsed.getTime() < Date.now();
+}

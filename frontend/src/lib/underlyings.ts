@@ -7,6 +7,7 @@ export interface UnderlyingItem {
   ins_code: string | null;
   asset_type: 'stock' | 'etf' | 'fund' | string;
   active_options_count: number;
+  expired_options_count: number;
 }
 
 export interface PaginatedUnderlyings {
@@ -51,11 +52,15 @@ export async function getUnderlyingOptions(
   underlyingId: number,
   page: number = 1,
   pageSize: number = 20,
-  optionType?: 'call' | 'put' | ''
+  optionType?: 'call' | 'put' | '',
+  status?: 'active' | 'expired' | ''
 ): Promise<PaginatedOptions> {
   let url = `/underlyings/${underlyingId}/options?page=${page}&page_size=${pageSize}`;
   if (optionType) {
     url += `&type=${optionType}`;
+  }
+  if (status) {
+    url += `&status=${status}`;
   }
   return apiFetch<PaginatedOptions>(url);
 }

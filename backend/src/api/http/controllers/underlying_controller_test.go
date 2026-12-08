@@ -120,7 +120,7 @@ func TestParsePaginationParams(t *testing.T) {
 // MockUnderlyingService simulates business logic responses.
 type mockUnderlyingService struct {
 	getUnderlyingsFn       func(ctx context.Context, page, pageSize int) (*dto.PaginatedUnderlyingsDto, error)
-	getUnderlyingOptionsFn func(ctx context.Context, underlyingID int64, optionType string, page, pageSize int) (*dto.PaginatedOptionsDto, error)
+	getUnderlyingOptionsFn func(ctx context.Context, underlyingID int64, optionType string, status string, page, pageSize int) (*dto.PaginatedOptionsDto, error)
 }
 
 func (m *mockUnderlyingService) GetUnderlyings(ctx context.Context, page, pageSize int) (*dto.PaginatedUnderlyingsDto, error) {
@@ -130,9 +130,9 @@ func (m *mockUnderlyingService) GetUnderlyings(ctx context.Context, page, pageSi
 	return nil, errors.New("not implemented")
 }
 
-func (m *mockUnderlyingService) GetUnderlyingOptions(ctx context.Context, underlyingID int64, optionType string, page, pageSize int) (*dto.PaginatedOptionsDto, error) {
+func (m *mockUnderlyingService) GetUnderlyingOptions(ctx context.Context, underlyingID int64, optionType string, status string, page, pageSize int) (*dto.PaginatedOptionsDto, error) {
 	if m.getUnderlyingOptionsFn != nil {
-		return m.getUnderlyingOptionsFn(ctx, underlyingID, optionType, page, pageSize)
+		return m.getUnderlyingOptionsFn(ctx, underlyingID, optionType, status, page, pageSize)
 	}
 	return nil, errors.New("not implemented")
 }
@@ -222,7 +222,7 @@ func TestUnderlyingController_GetOptions_Success(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	mockSvc := &mockUnderlyingService{
-		getUnderlyingOptionsFn: func(ctx context.Context, underlyingID int64, optionType string, page, pageSize int) (*dto.PaginatedOptionsDto, error) {
+		getUnderlyingOptionsFn: func(ctx context.Context, underlyingID int64, optionType string, status string, page, pageSize int) (*dto.PaginatedOptionsDto, error) {
 			inscode := "65883838195688438"
 			name := "ایران خودرو"
 			return &dto.PaginatedOptionsDto{
@@ -302,7 +302,7 @@ func TestUnderlyingController_GetOptions_NotFound_404(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	mockSvc := &mockUnderlyingService{
-		getUnderlyingOptionsFn: func(ctx context.Context, underlyingID int64, optionType string, page, pageSize int) (*dto.PaginatedOptionsDto, error) {
+		getUnderlyingOptionsFn: func(ctx context.Context, underlyingID int64, optionType string, status string, page, pageSize int) (*dto.PaginatedOptionsDto, error) {
 			return nil, gorm.ErrRecordNotFound
 		},
 	}
