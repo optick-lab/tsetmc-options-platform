@@ -114,6 +114,51 @@ def create_parser() -> argparse.ArgumentParser:
         help="Re-parse existing stored raw responses without making any HTTP network requests",
     )
 
+    # 4. Discover Expired Options
+    expired_parser = subparsers.add_parser(
+        "discover-expired",
+        help="Discover expired option contracts (from 1402) via GetInstrumentSearch",
+    )
+    expired_parser.add_argument("--dry-run", action="store_true", default=False)
+    expired_parser.add_argument("--refetch", action="store_true", default=False)
+    expired_parser.add_argument("--force-light", action="store_true", default=False)
+    expired_parser.add_argument("--parse-only", action="store_true", default=False)
+
+    # 5. Fetch Daily Prices
+    daily_parser = subparsers.add_parser(
+        "fetch-daily",
+        help="Fetch daily price history (GetClosingPriceDailyList) into daily_prices",
+    )
+    daily_parser.add_argument("--ins-code", default=None, help="Single insCode to fetch")
+    daily_parser.add_argument("--all-underlyings", action="store_true", default=False)
+    daily_parser.add_argument("--all-options", action="store_true", default=False)
+    daily_parser.add_argument("--dry-run", action="store_true", default=False)
+    daily_parser.add_argument("--refetch", action="store_true", default=False)
+    daily_parser.add_argument("--force-light", action="store_true", default=False)
+    daily_parser.add_argument("--parse-only", action="store_true", default=False)
+
+    # 6. Production Tick Crawler
+    ticks_parser = subparsers.add_parser(
+        "crawl-ticks",
+        help="Crawl tick data for trading days (zTotTran > 0) from daily_prices, newest first",
+    )
+    ticks_parser.add_argument("--ins-code", default=None)
+    ticks_parser.add_argument("--all-underlyings", action="store_true", default=False)
+    ticks_parser.add_argument("--all-options", action="store_true", default=False)
+    ticks_parser.add_argument("--from", dest="from_date", default=None)
+    ticks_parser.add_argument("--to", dest="to_date", default=None)
+    ticks_parser.add_argument("--limit", type=int, default=None)
+    ticks_parser.add_argument("--dry-run", action="store_true", default=False)
+    ticks_parser.add_argument("--refetch", action="store_true", default=False)
+    ticks_parser.add_argument("--force-light", action="store_true", default=False)
+
+    # 7. Bulk Load Ticks
+    load_parser = subparsers.add_parser(
+        "load-ticks",
+        help="Bulk load stored GetTradeHistory raw responses into trade_ticks",
+    )
+    load_parser.add_argument("--ins-code", default=None)
+
     return parser
 
 
@@ -289,6 +334,59 @@ def run_cli(args=None, fetcher_instance: PoliteFetcher = None) -> int:
             force_light=parsed_args.force_light,
             parse_only=parsed_args.parse_only,
         )
+
+    elif parsed_args.command == "discover-expired":
+        from crawler.discovery import run_discover_expired
+
+        config = CrawlerConfig.from_env()
+        fetcher = fetcher_instance or PoliteFetcher(config=config)
+        return run_discover_expired(
+            fetcher=fetcher,
+            dry_run=parsed_args.dry_run,
+            refetch=parsed_args.refetch,
+            force_light=parsed_args.force_light,
+            parse_only=parsed_args.parse_only,
+        )
+
+    elif parsed_args.command == "fetch-daily":
+        from crawler.daily import run_fetch_daily
+
+        config = CrawlerConfig.from_env()
+        fetcher = fetcher_instance or PoliteFetcher(config=config)
+        return run_fetch_daily(
+            fetcher=fetcher,
+            ins_code=parsed_args.ins_code,
+            all_underlyings=parsed_args.all_underlyings,
+            all_options=parsed_args.all_options,
+            dry_run=parsed_args.dry_run,
+            refetch=parsed_args.refetch,
+            force_light=parsed_args.force_light,
+            parse_only=parsed_args.parse_only,
+        )
+
+    elif parsed_args.command == "crawl-ticks":
+        from crawler.tick_crawler import run_crawl_ticks
+
+        config = CrawlerConfig.from_env()
+        fetcher = fetcher_instance or PoliteFetcher(config=config)
+        return run_crawl_ticks(
+            fetcher=fetcher,
+            ins_code=parsed_args.ins_code,
+            all_underlyings=parsed_args.all_underlyings,
+            all_options=parsed_args.all_options,
+            from_date=parsed_args.from_date,
+            to_date=parsed_args.to_date,
+            limit=parsed_args.limit,
+            dry_run=parsed_args.dry_run,
+            refetch=parsed_args.refetch,
+            force_light=parsed_args.force_light,
+        )
+
+    elif parsed_args.command == "load-ticks":
+        from crawler.loader import run_load_ticks
+
+        config = CrawlerConfig.from_env()
+        return run_load_ticks(config=config, ins_code=parsed_args.ins_code)
 
     return 0
 

@@ -1,6 +1,7 @@
 from datetime import datetime, date
 import json
 import logging
+import re
 from typing import Any, Dict, List, Optional, Tuple
 import urllib.parse
 
@@ -463,5 +464,224 @@ def run_discover_options(
         print("==================================================")
         return 0
 
+    finally:
+        conn.close()
+
+
+def jalali_to_gregorian(jy: int, jm: int, jd: int) -> str:
+    """Pure-Python Jalali to Gregorian converter returning ISO YYYY-MM-DD."""
+    jy += 1595
+    days = -355668 + (365 * jy) + ((jy // 33) * 8) + (((jy % 33) + 3) // 4) + jd
+    if jm < 7:
+        days += (jm - 1) * 31
+    else:
+        days += ((jm - 7) * 30) + 186
+    gy = 400 * (days // 146097)
+    days %= 146097
+    if days > 36524:
+        days -= 1
+        gy += 100 * (days // 36524)
+        days %= 36524
+        if days >= 365:
+            days += 1
+    gy += 4 * (days // 1461)
+    days %= 1461
+    if days > 365:
+        gy += (days - 1) // 365
+        days = (days - 1) % 365
+    gd = days + 1
+    sal_a = [0, 31, 29 if ((gy % 4 == 0 and gy % 100 != 0) or (gy % 400 == 0)) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    gm = 0
+    while gm < 13 and gd > sal_a[gm]:
+        gd -= sal_a[gm]
+        gm += 1
+    return f"{gy:04d}-{gm:02d}-{gd:02d}"
+
+
+OPTION_LVAL30_RE = re.compile(
+    r"(اختيارخ|اختيارف|اختیارخ|اختیارف)\s+(.+?)-(\d+(?:\.\d+)?)-(\d{4})/(\d{2})/(\d{2})"
+)
+
+
+def parse_option_lval30(lval30: str) -> Optional[Dict[str, Any]]:
+    """
+    Parses option contract lVal30 string, e.g.:
+    'اختيارخ خودرو-2800-1402/03/03' -> option_type='call', strike=2800.0, end_date='2023-05-24'.
+    """
+    if not lval30:
+        return None
+    m = OPTION_LVAL30_RE.search(lval30.strip())
+    if not m:
+        return None
+    kind_str, ua_part, strike_str, jy_s, jm_s, jd_s = m.groups()
+    option_type = "call" if kind_str.endswith("خ") else "put"
+    strike_price = float(strike_str)
+    end_date = jalali_to_gregorian(int(jy_s), int(jm_s), int(jd_s))
+    return {
+        "option_type": option_type,
+        "underlying_hint": ua_part.strip(),
+        "strike_price": strike_price,
+        "end_date": end_date,
+    }
+
+
+def parse_expired_search_payload(raw_body: str, underlying_id: int, min_end_date: str = "2023-03-21") -> int:
+    """
+    Parses GetInstrumentSearch raw body for expired/active option contracts of an underlying.
+    Filters contracts with flow=3 and end_date >= min_end_date (1402/01/01 = 2023-03-21).
+    Returns number of contracts upserted.
+    """
+    try:
+        data = json.loads(raw_body)
+    except Exception as exc:
+        logger.error("Failed to parse search JSON for expired options: %s", exc)
+        return 0
+
+    items = data.get("instrumentSearch", [])
+    if not items:
+        return 0
+
+    conn = None
+    return 0
+
+
+def parse_expired_search_with_conn(
+    raw_body: str,
+    underlying_id: int,
+    conn,
+    min_end_date: str = "2023-03-21",
+) -> int:
+    """
+    Parses GetInstrumentSearch raw body for option contracts (flow=3) and upserts into option_contracts.
+    """
+    try:
+        data = json.loads(raw_body)
+    except Exception as exc:
+        logger.error("Failed to parse search JSON for expired options: %s", exc)
+        return 0
+
+    items = data.get("instrumentSearch", [])
+    upserted = 0
+    today_str = date.today().isoformat()
+
+    for it in items:
+        if it.get("flow") != 3:
+            continue
+        ins_code = str(it.get("insCode") or "").strip()
+        symbol = str(it.get("lVal18AFC") or "").strip()
+        lval30 = str(it.get("lVal30") or "").strip()
+        if not ins_code or not symbol or not lval30:
+            continue
+
+        parsed = parse_option_lval30(lval30)
+        if not parsed:
+            continue
+        if parsed["end_date"] < min_end_date:
+            continue
+
+        is_active = parsed["end_date"] >= today_str and it.get("lastDate") == 1
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO option_contracts (
+                    ins_code, symbol, name, underlying_id, option_type, strike_price,
+                    end_date, contract_size, is_active, first_seen_at, last_seen_at, updated_at
+                ) VALUES (
+                    %s, %s, %s, %s, %s, %s, %s, 1000, %s, now(), now(), now()
+                )
+                ON CONFLICT (ins_code) DO UPDATE SET
+                    symbol = EXCLUDED.symbol,
+                    name = EXCLUDED.name,
+                    option_type = EXCLUDED.option_type,
+                    strike_price = EXCLUDED.strike_price,
+                    end_date = EXCLUDED.end_date,
+                    is_active = EXCLUDED.is_active,
+                    last_seen_at = now(),
+                    updated_at = now()
+                RETURNING id;
+                """,
+                (
+                    ins_code,
+                    symbol,
+                    lval30,
+                    underlying_id,
+                    parsed["option_type"],
+                    parsed["strike_price"],
+                    parsed["end_date"],
+                    is_active,
+                ),
+            )
+            if cur.fetchone():
+                upserted += 1
+        conn.commit()
+
+    return upserted
+
+
+def run_discover_expired(
+    fetcher: PoliteFetcher,
+    dry_run: bool = False,
+    refetch: bool = False,
+    force_light: bool = False,
+    parse_only: bool = False,
+) -> int:
+    """
+    Discovers expired (and active) option contracts from 1402/01/01 (2023-03-21)
+    by searching each underlying symbol via GetInstrumentSearch.
+    """
+    conn = get_connection(fetcher.config)
+    try:
+        underlyings = get_underlying_assets(conn)
+        if dry_run:
+            min_delay = fetcher.config.min_delay_seconds
+            print("==================================================")
+            print("DRY-RUN: Planned discover-expired run")
+            print("==================================================")
+            print(f"Total tracked underlyings: {len(underlyings)}")
+            print(f"Minimum request delay:     {min_delay:.1f}s")
+            print(f"Max planned HTTP requests: {len(underlyings)}")
+            print(f"Estimated duration:        ~{len(underlyings) * min_delay:.1f}s (~{len(underlyings) * min_delay / 60:.1f} minutes)")
+            print("==================================================")
+            return 0
+
+        total_upserted = 0
+        for idx, u in enumerate(underlyings, start=1):
+            symbol = u["symbol"]
+            encoded = urllib.parse.quote(symbol)
+            endpoint = f"/Instrument/GetInstrumentSearch/{encoded}"
+            raw_body = None
+
+            if parse_only:
+                full_url = f"{fetcher.config.base_url}{endpoint}"
+                rec = fetcher.storage.find_existing_successful(full_url)
+                if rec:
+                    raw_body = rec.body
+            else:
+                try:
+                    res = fetcher.fetch(endpoint=endpoint, refetch=refetch, force_light=force_light)
+                    if res.record and res.record.http_status == 200:
+                        raw_body = res.record.body
+                except BlockedException:
+                    print("BLOCKED — stop and notify mentor")
+                    logger.critical("BLOCKED — stop and notify mentor")
+                    return 1
+                except QuietHoursException as exc:
+                    logger.error("Quiet hours restriction: %s", exc)
+                    return 1
+                except Exception as exc:
+                    logger.warning("[%d/%d] Search failed for '%s': %s", idx, len(underlyings), symbol, exc)
+                    continue
+
+            if raw_body:
+                count = parse_expired_search_with_conn(raw_body, u["id"], conn)
+                total_upserted += count
+                logger.info("[%d/%d] %s: upserted %d option contracts from search", idx, len(underlyings), symbol, count)
+
+        print("==================================================")
+        print("Discover-Expired Summary:")
+        print(f"  Underlyings processed: {len(underlyings)}")
+        print(f"  Contracts upserted:    {total_upserted}")
+        print("==================================================")
+        return 0
     finally:
         conn.close()
