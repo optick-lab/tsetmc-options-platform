@@ -20,7 +20,11 @@ type mockRawResponseService struct {
 	errMap    map[int64]error
 }
 
-func (m *mockRawResponseService) GetRawResponses(ctx context.Context) ([]dto.RawResponseListItemDto, error) {
+func (m *mockRawResponseService) GetRawResponses(ctx context.Context, insCode string) ([]dto.RawResponseListItemDto, error) {
+	return m.responses, nil
+}
+
+func (m *mockRawResponseService) EnsureLatestTrades(ctx context.Context, insCode string) ([]dto.RawResponseListItemDto, error) {
 	return m.responses, nil
 }
 

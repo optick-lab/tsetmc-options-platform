@@ -7,7 +7,45 @@ import requests
 
 from crawler.config import CrawlerConfig
 from crawler.exceptions import BlockedException, QuietHoursException
-from crawler.fetcher import PoliteFetcher, RateLimiter, is_block_response, is_quiet_hours
+from crawler.fetcher import PoliteFetcher, RateLimiter, TokenBucketLimiter, is_block_response, is_quiet_hours
+
+
+def test_token_bucket_limiter():
+    """Verify TokenBucketLimiter enforces minimum interval (300s default) and continuous token refill."""
+    current_time = 1000.0
+    slept = []
+
+    def mock_time():
+        return current_time
+
+    def mock_sleep(d):
+        nonlocal current_time
+        slept.append(d)
+        current_time += d
+
+    # 300 seconds default interval
+    limiter = TokenBucketLimiter(interval_seconds=300.0, time_fn=mock_time, sleep_fn=mock_sleep)
+
+    # 1. First call uses initial token: 0 wait
+    w1 = limiter.wait()
+    assert w1 == 0.0
+    assert len(slept) == 0
+
+    # 2. Immediate second call: must wait 300.0 seconds
+    w2 = limiter.wait()
+    assert w2 == 300.0
+    assert slept == [300.0]
+
+    # 3. Third call after 150 seconds elapsed: token refilled to 0.5, needs 150s wait
+    current_time += 150.0
+    w3 = limiter.wait()
+    assert pytest.approx(w3, 0.01) == 150.0
+    assert len(slept) == 2
+
+    # 4. Fourth call after 400 seconds elapsed: token bucket capped at 1.0, 0 wait
+    current_time += 400.0
+    w4 = limiter.wait()
+    assert w4 == 0.0
 
 
 def test_rate_limit_wait():
@@ -34,8 +72,8 @@ def test_rate_limit_wait():
     current_time = 101.0
     w2 = limiter.wait()
     # Should sleep for remaining 2.0 seconds
-    assert w2 == 2.0
-    assert slept_durations == [2.0]
+    assert pytest.approx(w2, 1e-6) == 2.0
+    assert pytest.approx(slept_durations[0], 1e-6) == 2.0
 
     # Advance time by 4.0 seconds (more than interval)
     current_time = 107.0

@@ -158,7 +158,31 @@ docker compose run --rm crawler python -m crawler fetch-range \
   --ins-code "31459957843277944" \
   --from "20261101" \
   --to "20261123"
+
+# Discover options and resolve underlyings (Dry-Run mode)
+docker compose run --rm crawler python -m crawler discover-options --dry-run
+
+# Discover options and resolve underlyings (Real Execution)
+docker compose run --rm crawler python -m crawler discover-options
 ```
+
+### 5.5 Discover Options Command (`discover-options`)
+Discovers active option contracts for the 25 tracked underlyings and resolves underlying `insCode` values:
+
+```bash
+python -m crawler discover-options [--dry-run] [--refetch] [--force-light] [--parse-only]
+```
+
+#### How it works:
+1. **Batch Option Market Watch**: Fetches `/Instrument/GetInstrumentOptionMarketWatch/1` (Bourse) and `/Instrument/GetInstrumentOptionMarketWatch/2` (FaraBourse) politely through `PoliteFetcher` with a >= 300s token bucket delay.
+2. **Raw-First Storage & Parsing**: Saves full payloads into `raw_responses`, then parses directly from `raw_responses`.
+3. **Underlying Matching**: Matches `lval30_UA` against the 25 underlyings (normalizing Persian/Arabic `ي`→`ی` and `ك`→`ک`), automatically populating `underlying_assets.ins_code`.
+4. **Contract Ingestion**: Upserts Call (`*_C`) and Put (`*_P`) into `option_contracts` with typed strike prices, lot size, and real expiration dates.
+5. **Fallback Search**: For any underlying still lacking an `ins_code`, issues a targeted `GetInstrumentSearch/{symbol}` request. If multiple or 0 candidates exist, it logs an unambiguous warning without guessing.
+6. **Flags**:
+   - `--dry-run`: Prints planned HTTP requests and estimated time without network calls or DB mutations.
+   - `--parse-only`: Re-parses existing responses from `raw_responses` without new HTTP requests.
+   - `--refetch`: Bypasses cached successful responses in `raw_responses`.
 
 ---
 

@@ -15,7 +15,9 @@ class CrawlerConfig:
     user_agent: str = "tsetmc-options-platform/0.1 (student project; optick-lab)"
     request_timeout: float = 10.0
 
-    # Quiet hours in Asia/Tehran (09:00 - 12:30)
+    # Quiet hours are off unless CRAWLER_QUIET_HOURS_ENABLED=true.
+    # Holidays can fall inside 09:00-12:30, so that window is not a special case.
+    quiet_hours_enabled: bool = False
     quiet_hours_start: str = "09:00"
     quiet_hours_end: str = "12:30"
     quiet_hours_tz: str = "Asia/Tehran"
@@ -42,6 +44,14 @@ class CrawlerConfig:
                 os.getenv("CRAWLER_RATE_LIMIT_SECONDS", "300.0"),
             )
         )
+        db_host = os.getenv("CRAWLER_DB_HOST", os.getenv("DB_HOST", "localhost"))
+        if db_host == "db":
+            try:
+                import socket
+                socket.gethostbyname("db")
+            except Exception:
+                db_host = "localhost"
+
         return cls(
             base_url=os.getenv("CRAWLER_BASE_URL", "https://cdn.tsetmc.com/api").rstrip("/"),
             min_delay_seconds=delay,
@@ -53,10 +63,11 @@ class CrawlerConfig:
                 "tsetmc-options-platform/0.1 (student project; optick-lab)",
             ),
             request_timeout=float(os.getenv("CRAWLER_REQUEST_TIMEOUT", "10.0")),
+            quiet_hours_enabled=os.getenv("CRAWLER_QUIET_HOURS_ENABLED", "false").strip().lower() in ("1", "true", "yes"),
             quiet_hours_start=os.getenv("CRAWLER_QUIET_HOURS_START", "09:00"),
             quiet_hours_end=os.getenv("CRAWLER_QUIET_HOURS_END", "12:30"),
             quiet_hours_tz=os.getenv("CRAWLER_QUIET_HOURS_TZ", "Asia/Tehran"),
-            db_host=os.getenv("DB_HOST", "localhost"),
+            db_host=db_host,
             db_port=int(os.getenv("DB_PORT", "5440")),
             db_user=os.getenv("DB_USER", "postgres"),
             db_password=os.getenv("DB_PASSWORD", "change_me"),

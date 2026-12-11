@@ -80,6 +80,7 @@ def test_config():
         backoff_factor=1.0,
         user_agent="tsetmc-options-platform/0.1 (student project; optick-lab)",
         request_timeout=5.0,
+        quiet_hours_enabled=True,
         quiet_hours_start="09:00",
         quiet_hours_end="12:30",
         quiet_hours_tz="Asia/Tehran",

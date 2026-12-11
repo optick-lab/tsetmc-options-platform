@@ -35,8 +35,16 @@ services:
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-change_me}
       DB_NAME: ${DB_NAME:-tsetmc_options}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-}
+      TELEGRAM_PROXY: ${TELEGRAM_PROXY:-}
+      DAY_UNIVERSE_DELAY_SECONDS: ${DAY_UNIVERSE_DELAY_SECONDS:-0}
+      DAY_UNIVERSE_BLOCK_WAIT_SECONDS: ${DAY_UNIVERSE_BLOCK_WAIT_SECONDS:-900}
     ports:
       - "${APP_PORT:-8085}:8080"
+    extra_hosts:
+      - "cdn.tsetmc.com:46.102.143.218"
     depends_on:
       db:
         condition: service_healthy
@@ -76,9 +84,12 @@ services:
       CRAWLER_BACKOFF_FACTOR: ${CRAWLER_BACKOFF_FACTOR:-1.0}
       CRAWLER_USER_AGENT: ${CRAWLER_USER_AGENT:-tsetmc-options-platform/0.1 (student project; optick-lab)}
       CRAWLER_REQUEST_TIMEOUT: ${CRAWLER_REQUEST_TIMEOUT:-10.0}
+      CRAWLER_QUIET_HOURS_ENABLED: ${CRAWLER_QUIET_HOURS_ENABLED:-false}
       CRAWLER_QUIET_HOURS_START: ${CRAWLER_QUIET_HOURS_START:-09:00}
       CRAWLER_QUIET_HOURS_END: ${CRAWLER_QUIET_HOURS_END:-12:30}
       CRAWLER_QUIET_HOURS_TZ: ${CRAWLER_QUIET_HOURS_TZ:-Asia/Tehran}
+    extra_hosts:
+      - "cdn.tsetmc.com:46.102.143.218"
     depends_on:
       db:
         condition: service_healthy

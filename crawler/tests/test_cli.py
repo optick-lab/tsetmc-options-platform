@@ -184,3 +184,39 @@ def test_fetch_range_block_stops_run_immediately(capsys):
     assert mock_fetcher.fetch.call_count == 1
     captured = capsys.readouterr().out
     assert "BLOCKED — stop and notify mentor" in captured
+
+
+def test_discover_options_dry_run(capsys):
+    """Verify discover-options --dry-run prints planned batch requests and estimated duration without HTTP calls."""
+    with patch("crawler.discovery.get_connection") as mock_get_conn:
+        mock_conn = MagicMock()
+        mock_cur = MagicMock()
+        mock_conn.cursor.return_value.__enter__.return_value = mock_cur
+        mock_get_conn.return_value = mock_conn
+
+        # 25 underlyings, none resolved
+        mock_cur.fetchall.return_value = [
+            (i, f"symbol_{i}", f"Company {i}", None, "stock")
+            for i in range(1, 26)
+        ]
+
+        mock_fetcher = MagicMock()
+        mock_fetcher.config.min_delay_seconds = 300.0
+
+        exit_code = run_cli([
+            "discover-options",
+            "--dry-run",
+        ], fetcher_instance=mock_fetcher)
+
+        assert exit_code == 0
+        # No network calls made!
+        assert mock_fetcher.fetch.call_count == 0
+
+        out = capsys.readouterr().out
+        assert "DRY-RUN: Planned discover-options run" in out
+        assert "Total tracked underlyings: 25" in out
+        assert "Option Market Watch (Bourse)" in out
+        assert "Option Market Watch (FaraBourse)" in out
+        assert "Max planned HTTP requests: 27" in out
+        assert "Estimated time for Step 1: ~600.0s (10.0 minutes)" in out
+

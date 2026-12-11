@@ -24,6 +24,8 @@ func RegisterRoutes(router *gin.Engine) {
 	healthController := controllers.NewHealthController()
 	underlyingController := controllers.NewUnderlyingController()
 	rawResponseController := controllers.NewRawResponseController()
+	dayUniverseController := controllers.NewDayUniverseController()
+	dailyBarsController := controllers.NewDailyBarsController()
 
 	v1 := router.Group("/api/v1")
 	{
@@ -33,8 +35,16 @@ func RegisterRoutes(router *gin.Engine) {
 		v1.HEAD("/health/db", healthController.DBHealth)
 		v1.GET("/underlyings", underlyingController.List)
 		v1.HEAD("/underlyings", underlyingController.List)
+		v1.GET("/underlyings/:id/options", underlyingController.GetOptions)
+		v1.HEAD("/underlyings/:id/options", underlyingController.GetOptions)
+		v1.POST("/underlyings/:id/sync-expired", underlyingController.SyncExpired)
+		v1.POST("/crawler/day-universe/start", dayUniverseController.Start)
+		v1.GET("/crawler/day-universe/status", dayUniverseController.Status)
+		v1.POST("/crawler/daily-bars/start", dailyBarsController.Start)
+		v1.GET("/crawler/daily-bars/status", dailyBarsController.Status)
 		v1.GET("/raw-responses", rawResponseController.List)
 		v1.HEAD("/raw-responses", rawResponseController.List)
+		v1.POST("/raw-responses/sync", rawResponseController.Sync)
 		v1.GET("/raw-responses/:id/trades", rawResponseController.GetTrades)
 		v1.HEAD("/raw-responses/:id/trades", rawResponseController.GetTrades)
 	}
