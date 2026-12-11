@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	"backend/src/api/http/dto"
 	"backend/src/repositories"
@@ -11,6 +13,7 @@ import (
 type UnderlyingService interface {
 	GetUnderlyings(ctx context.Context, page, pageSize int) (*dto.PaginatedUnderlyingsDto, error)
 	GetUnderlyingOptions(ctx context.Context, underlyingID int64, optionType string, status string, page, pageSize int) (*dto.PaginatedOptionsDto, error)
+	EnsureExpiredContracts(ctx context.Context, underlyingID int64) (int, error)
 }
 
 type underlyingService struct {
@@ -32,15 +35,7 @@ func (s *underlyingService) GetUnderlyings(ctx context.Context, page, pageSize i
 
 	items := make([]dto.UnderlyingItemDto, len(assets))
 	for i, a := range assets {
-		items[i] = dto.UnderlyingItemDto{
-			ID:                  a.ID,
-			Symbol:              a.Symbol,
-			Name:                a.Name,
-			InsCode:             a.InsCode,
-			AssetType:           a.AssetType,
-			ActiveOptionsCount:  a.ActiveOptionsCount,
-			ExpiredOptionsCount: a.ExpiredOptionsCount,
-		}
+		items[i] = mapUnderlyingItem(a)
 	}
 
 	return &dto.PaginatedUnderlyingsDto{
@@ -87,18 +82,54 @@ func (s *underlyingService) GetUnderlyingOptions(ctx context.Context, underlying
 	}
 
 	return &dto.PaginatedOptionsDto{
-		Underlying: dto.UnderlyingItemDto{
-			ID:                  underlying.ID,
-			Symbol:              underlying.Symbol,
-			Name:                underlying.Name,
-			InsCode:             underlying.InsCode,
-			AssetType:           underlying.AssetType,
-			ActiveOptionsCount:  underlying.ActiveOptionsCount,
-			ExpiredOptionsCount: underlying.ExpiredOptionsCount,
-		},
-		Items:    items,
-		Page:     page,
-		PageSize: pageSize,
-		Total:    total,
+		Underlying: mapUnderlyingItem(*underlying),
+		Items:      items,
+		Page:       page,
+		PageSize:   pageSize,
+		Total:      total,
 	}, nil
+}
+
+func mapUnderlyingItem(a repositories.UnderlyingAssetWithCount) dto.UnderlyingItemDto {
+	return dto.UnderlyingItemDto{
+		ID:                  a.ID,
+		Symbol:              a.Symbol,
+		Name:                a.Name,
+		InsCode:             a.InsCode,
+		AssetType:           a.AssetType,
+		ActiveOptionsCount:  a.ActiveOptionsCount,
+		ExpiredOptionsCount: a.ExpiredOptionsCount,
+		CallsCount:          a.CallsCount,
+		PutsCount:           a.PutsCount,
+		ExpiriesCount:       a.ExpiriesCount,
+		NearestExpiry:       formatDatePtr(a.NearestExpiry),
+		ActiveExpiryDates:   splitCSVDates(a.ActiveExpiryDatesCSV),
+	}
+}
+
+func formatDatePtr(t *time.Time) *string {
+	if t == nil || t.IsZero() {
+		return nil
+	}
+	formatted := t.Format("2006-01-02")
+	return &formatted
+}
+
+func splitCSVDates(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return []string{}
+	}
+	out := make([]string, 0)
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if len(part) >= 10 {
+			part = part[:10]
+		}
+		out = append(out, part)
+	}
+	return out
 }

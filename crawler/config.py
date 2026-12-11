@@ -15,7 +15,9 @@ class CrawlerConfig:
     user_agent: str = "tsetmc-options-platform/0.1 (student project; optick-lab)"
     request_timeout: float = 10.0
 
-    # Quiet hours in Asia/Tehran (09:00 - 12:30)
+    # Quiet hours are off unless CRAWLER_QUIET_HOURS_ENABLED=true.
+    # Holidays can fall inside 09:00-12:30, so that window is not a special case.
+    quiet_hours_enabled: bool = False
     quiet_hours_start: str = "09:00"
     quiet_hours_end: str = "12:30"
     quiet_hours_tz: str = "Asia/Tehran"
@@ -61,6 +63,7 @@ class CrawlerConfig:
                 "tsetmc-options-platform/0.1 (student project; optick-lab)",
             ),
             request_timeout=float(os.getenv("CRAWLER_REQUEST_TIMEOUT", "10.0")),
+            quiet_hours_enabled=os.getenv("CRAWLER_QUIET_HOURS_ENABLED", "false").strip().lower() in ("1", "true", "yes"),
             quiet_hours_start=os.getenv("CRAWLER_QUIET_HOURS_START", "09:00"),
             quiet_hours_end=os.getenv("CRAWLER_QUIET_HOURS_END", "12:30"),
             quiet_hours_tz=os.getenv("CRAWLER_QUIET_HOURS_TZ", "Asia/Tehran"),

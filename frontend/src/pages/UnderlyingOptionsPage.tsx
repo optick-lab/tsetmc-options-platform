@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { formatAssetType, formatOptionType, formatPrice, isVisuallyExpired, toJalaliDate, toPersianDigits } from '../lib/format';
-import { getUnderlyingOptions, PaginatedOptions } from '../lib/underlyings';
+import { getUnderlyingOptions, PaginatedOptions, syncExpiredContracts } from '../lib/underlyings';
 import './UnderlyingAssetsPage.css';
 import './UnderlyingOptionsPage.css';
 
@@ -22,6 +22,7 @@ export function UnderlyingOptionsPage() {
   const [optionType, setOptionType] = useState<'call' | 'put' | ''>(typeParam);
   const [status, setStatus] = useState<'active' | 'expired' | ''>(statusParam);
   const [loading, setLoading] = useState(true);
+  const [syncingExpired, setSyncingExpired] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const syncParams = (nextPage: number, nextType: string, nextStatus: string) => {
@@ -71,6 +72,18 @@ export function UnderlyingOptionsPage() {
     setStatus(newStatus);
     setPage(1);
     syncParams(1, optionType, newStatus);
+    if (newStatus === 'expired' && underlyingId > 0) {
+      setSyncingExpired(true);
+      setLoading(true);
+      syncExpiredContracts(underlyingId)
+        .catch((err: Error) => {
+          setError(err.message || 'نتوانستیم قراردادهای منقضی را از بورس بگیریم.');
+        })
+        .finally(() => {
+          setSyncingExpired(false);
+          fetchData(1, optionType, 'expired');
+        });
+    }
   };
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
@@ -84,12 +97,8 @@ export function UnderlyingOptionsPage() {
       </Link>
 
       <div className="page-heading">
-        <h1>قراردادهای اختیار {titleSymbol}</h1>
-        <p>
-          {underlying?.name
-            ? `${underlying.name} — خرید (ض) و فروش (ط). منقضی‌ها مثل دیده‌بان TSETMC خط خورده‌اند.`
-            : 'قراردادهای کشف‌شده از دیده‌بان اختیار TSETMC.'}
-        </p>
+        <h1>{titleSymbol}</h1>
+        <p>قرارداد مورد نظرت را انتخاب کن تا معاملات همان روز را ببینی.</p>
       </div>
 
       {underlying && (
@@ -140,14 +149,18 @@ export function UnderlyingOptionsPage() {
         )}
 
         {loading && (
-          <div className="empty-state">در حال خواندن قراردادها از پایگاه…</div>
+          <div className="empty-state">
+            {syncingExpired
+              ? 'در حال آوردن قراردادهای منقضی از ۱۴۰۲ به بعد از بورس… این کار ممکن است حدود یک دقیقه طول بکشد.'
+              : 'در حال خواندن قراردادها…'}
+          </div>
         )}
 
         {!loading && !error && data && data.items.length === 0 && (
           <div className="empty-state">
             <p>
               {status === 'expired'
-                ? 'هنوز قرارداد منقضی‌ای برای این نماد کشف نشده. کشف منقضی از ۱۴۰۲ با دستور crawler انجام می‌شود.'
+                ? 'برای این نماد هنوز قرارداد منقضی از ۱۴۰۲ پیدا نشد. دوباره «فقط منقضی» را بزن.'
                 : 'قراردادی با این فیلتر پیدا نشد.'}
             </p>
           </div>

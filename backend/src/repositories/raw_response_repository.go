@@ -8,12 +8,15 @@ import (
 	"backend/src/models"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // RawResponseRepository defines database operations for raw responses.
 type RawResponseRepository interface {
 	GetAll(ctx context.Context, insCode string) ([]dto.RawResponseListItemDto, error)
 	GetByID(ctx context.Context, id int64) (*models.RawResponse, error)
+	Create(ctx context.Context, record *models.RawResponse) error
+	HasNonEmptyTrades(ctx context.Context, insCode string) (bool, error)
 }
 
 type rawResponseRepository struct {
@@ -66,4 +69,31 @@ func (r *rawResponseRepository) GetByID(ctx context.Context, id int64) (*models.
 	}
 
 	return &record, nil
+}
+
+func (r *rawResponseRepository) Create(ctx context.Context, record *models.RawResponse) error {
+	if r.db == nil {
+		return errors.New("database connection is not initialized")
+	}
+	return r.db.WithContext(ctx).
+		Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "url"}, {Name: "body_sha256"}},
+			DoNothing: true,
+		}).
+		Create(record).Error
+}
+
+func (r *rawResponseRepository) HasNonEmptyTrades(ctx context.Context, insCode string) (bool, error) {
+	if r.db == nil {
+		return false, errors.New("database connection is not initialized")
+	}
+	var count int64
+	err := r.db.WithContext(ctx).
+		Table("raw_responses").
+		Where("ins_code = ?", insCode).
+		Where("endpoint LIKE ?", "%GetTradeHistory%").
+		Where("http_status = 200").
+		Where("body LIKE ?", "%nTran%").
+		Count(&count).Error
+	return count > 0, err
 }

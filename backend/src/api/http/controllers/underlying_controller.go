@@ -175,3 +175,48 @@ func (ctrl *UnderlyingController) GetOptions(c *gin.Context) {
 		SetData(result).
 		Send()
 }
+
+// SyncExpired handles POST /api/v1/underlyings/:id/sync-expired
+func (ctrl *UnderlyingController) SyncExpired(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || id < 1 {
+		response.Api(c).
+			SetStatusCode(http.StatusBadRequest).
+			SetMessage("invalid underlying id").
+			SetErrors([]string{"id must be a valid positive integer"}).
+			SetErrorCode(40000).
+			Send()
+		return
+	}
+
+	svc := ctrl.service
+	if svc == nil {
+		svc = providers.GetUnderlyingService()
+	}
+
+	n, err := svc.EnsureExpiredContracts(c.Request.Context(), id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Api(c).
+				SetStatusCode(http.StatusNotFound).
+				SetMessage("underlying asset not found").
+				SetErrorCode(40400).
+				Send()
+			return
+		}
+		response.Api(c).
+			SetStatusCode(http.StatusBadGateway).
+			SetMessage(err.Error()).
+			SetErrors([]string{err.Error()}).
+			SetErrorCode(50200).
+			Send()
+		return
+	}
+
+	response.Api(c).
+		SetStatusCode(http.StatusOK).
+		SetMessage("success").
+		SetData(map[string]int{"upserted": n}).
+		Send()
+}

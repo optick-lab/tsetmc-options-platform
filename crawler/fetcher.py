@@ -172,8 +172,8 @@ class PoliteFetcher:
         """
         Executes a single HTTP GET request with politeness rules.
         """
-        # 1. Quiet Hours check (using Asia/Tehran time)
-        if is_quiet_hours(
+        # Quiet hours are opt-in. Default is to crawl at any clock time.
+        if self.config.quiet_hours_enabled and is_quiet_hours(
             now=now,
             start_str=self.config.quiet_hours_start,
             end_str=self.config.quiet_hours_end,

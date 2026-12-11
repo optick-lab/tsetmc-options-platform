@@ -8,6 +8,11 @@ export interface UnderlyingItem {
   asset_type: 'stock' | 'etf' | 'fund' | string;
   active_options_count: number;
   expired_options_count: number;
+  calls_count: number;
+  puts_count: number;
+  expiries_count: number;
+  nearest_expiry: string | null;
+  active_expiry_dates: string[];
 }
 
 export interface PaginatedUnderlyings {
@@ -63,4 +68,12 @@ export async function getUnderlyingOptions(
     url += `&status=${status}`;
   }
   return apiFetch<PaginatedOptions>(url);
+}
+
+export async function syncExpiredContracts(underlyingId: number): Promise<number> {
+  const data = await apiFetch<{ upserted: number }>(
+    `/underlyings/${underlyingId}/sync-expired`,
+    { method: 'POST' }
+  );
+  return data?.upserted ?? 0;
 }

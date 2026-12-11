@@ -115,9 +115,9 @@
 }
 
 .filter-btn.active {
-  background-color: var(--ink);
-  color: #ffffff;
-  border-color: var(--ink);
+  background-color: var(--blue-pale);
+  color: var(--blue-deep);
+  border-color: var(--blue-soft);
 }
 
 /* Option Type Badges */

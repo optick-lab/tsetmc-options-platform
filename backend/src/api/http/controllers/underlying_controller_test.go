@@ -137,6 +137,10 @@ func (m *mockUnderlyingService) GetUnderlyingOptions(ctx context.Context, underl
 	return nil, errors.New("not implemented")
 }
 
+func (m *mockUnderlyingService) EnsureExpiredContracts(ctx context.Context, underlyingID int64) (int, error) {
+	return 0, nil
+}
+
 type paginatedEnvelopeResponse struct {
 	IsSuccessful bool                        `json:"is_successful"`
 	RequestUUID  string                      `json:"request_uuid"`

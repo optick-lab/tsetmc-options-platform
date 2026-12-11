@@ -57,6 +57,45 @@ func (ctrl *RawResponseController) List(c *gin.Context) {
 		Send()
 }
 
+// Sync handles POST /api/v1/raw-responses/sync
+// Fetches the latest GetTradeHistory from TSETMC when none is stored yet.
+func (ctrl *RawResponseController) Sync(c *gin.Context) {
+	insCode := strings.TrimSpace(c.Query("ins_code"))
+	if insCode == "" {
+		response.Api(c).
+			SetStatusCode(http.StatusBadRequest).
+			SetMessage("ins_code is required").
+			SetErrors([]string{"ins_code query parameter is required"}).
+			SetErrorCode(40000).
+			Send()
+		return
+	}
+
+	svc := ctrl.getService()
+	items, err := svc.EnsureLatestTrades(c.Request.Context(), insCode)
+	if err != nil {
+		status := http.StatusBadGateway
+		code := 50200
+		if errors.Is(err, services.ErrNoTradingDay) {
+			status = http.StatusNotFound
+			code = 40400
+		}
+		response.Api(c).
+			SetStatusCode(status).
+			SetMessage(err.Error()).
+			SetErrors([]string{err.Error()}).
+			SetErrorCode(code).
+			Send()
+		return
+	}
+
+	response.Api(c).
+		SetStatusCode(http.StatusOK).
+		SetMessage("success").
+		SetData(items).
+		Send()
+}
+
 // GetTrades handles GET /api/v1/raw-responses/:id/trades
 // Extracts and summarizes trades from the stored GetTradeHistory response body.
 func (ctrl *RawResponseController) GetTrades(c *gin.Context) {

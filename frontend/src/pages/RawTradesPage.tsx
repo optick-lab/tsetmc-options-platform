@@ -4,6 +4,7 @@ import {
   formatTradeDateJalali,
   getRawResponses,
   getRawResponseTrades,
+  syncTradesFromTsetmc,
   RawResponseItem,
   TradesData,
 } from '../lib/rawResponses';
@@ -45,18 +46,26 @@ export function RawTradesPage() {
     setErrorResponses(null);
 
     getRawResponses(insCodeFilter || undefined)
-      .then((items) => {
+      .then(async (items) => {
+        let nextItems = Array.isArray(items) ? items : [];
+        if (mounted && insCodeFilter) {
+          nextItems = await syncTradesFromTsetmc(insCodeFilter);
+        }
         if (!mounted) return;
-        setResponses(items);
+        setResponses(nextItems);
         const preferred =
-          (selectedFromUrl && items.find((item) => String(item.id) === selectedFromUrl)?.id) ||
-          items[0]?.id ||
+          (selectedFromUrl && nextItems.find((item) => String(item.id) === selectedFromUrl)?.id) ||
+          nextItems[0]?.id ||
           null;
         setSelectedId(preferred);
       })
       .catch((err) => {
         if (!mounted) return;
-        setErrorResponses(err instanceof Error ? err.message : 'خطا در بارگذاری معاملات');
+        const raw = err instanceof Error ? err.message : 'خطا در بارگذاری معاملات';
+        const friendly = /tls|timeout|handshake|blocked/i.test(raw)
+          ? 'اتصال به بورس برقرار نشد؛ چند ثانیه دیگر دوباره تلاش می‌کنیم.'
+          : raw;
+        setErrorResponses(friendly);
       })
       .finally(() => {
         if (mounted) setIsLoadingResponses(false);
@@ -120,14 +129,8 @@ export function RawTradesPage() {
   return (
     <div className="trades-page">
       <div className="page-heading">
-        <h1>ریزمعاملات روز</h1>
-        <p>
-          هر ردیف یک روز معاملاتی واقعی از
-          {' '}
-          <span dir="ltr">GetTradeHistory</span>
-          {' '}
-          روی cdn.tsetmc.com است؛ نه دادهٔ ساختگی.
-        </p>
+        <h1>ریزمعاملات</h1>
+        <p>یک روز را انتخاب کن تا قیمت و حجم همان جلسه را ببینی.</p>
       </div>
 
       {insCodeFilter && (
@@ -149,11 +152,17 @@ export function RawTradesPage() {
             onChange={(e) => setQuery(e.target.value)}
           />
 
-          {isLoadingResponses && <div className="panel-note">در حال خواندن جلسات ذخیره‌شده…</div>}
+          {isLoadingResponses && (
+            <div className="panel-note">
+              {insCodeFilter ? 'در حال گرفتن آخرین معاملات از بورس…' : 'در حال بارگذاری…'}
+            </div>
+          )}
           {errorResponses && <div className="panel-note error">{errorResponses}</div>}
           {!isLoadingResponses && !errorResponses && filtered.length === 0 && (
             <div className="panel-note">
-              هنوز ریزمعامله‌ای از TSETMC برای این فیلتر گرفته نشده.
+              {insCodeFilter
+                ? 'برای این قرارداد هنوز معامله‌ای پیدا نشد.'
+                : 'هنوز معامله‌ای ذخیره نشده.'}
             </div>
           )}
 
@@ -176,7 +185,11 @@ export function RawTradesPage() {
 
         <section className="session-detail">
           {!selected && !isLoadingResponses && (
-            <div className="empty-state">یک روز معاملاتی را از فهرست سمت راست انتخاب کنید.</div>
+            <div className="empty-state">
+              {filtered.length === 0
+                ? 'هنوز معامله‌ای برای نمایش نیست.'
+                : 'یک روز را از فهرست انتخاب کن.'}
+            </div>
           )}
 
           {selected && (

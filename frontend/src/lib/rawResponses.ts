@@ -38,11 +38,37 @@ export interface TradesData {
 
 export async function getRawResponses(insCode?: string): Promise<RawResponseItem[]> {
   const query = insCode ? `?ins_code=${encodeURIComponent(insCode)}` : '';
-  return apiFetch<RawResponseItem[]>(`/raw-responses${query}`);
+  const data = await apiFetch<RawResponseItem[] | null>(`/raw-responses${query}`);
+  return Array.isArray(data) ? data : [];
 }
 
 export async function getRawResponseTrades(id: number): Promise<TradesData> {
   return apiFetch<TradesData>(`/raw-responses/${id}/trades`);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+export async function syncTradesFromTsetmc(insCode: string): Promise<RawResponseItem[]> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const data = await apiFetch<RawResponseItem[] | null>(
+        `/raw-responses/sync?ins_code=${encodeURIComponent(insCode)}`,
+        { method: 'POST' }
+      );
+      return Array.isArray(data) ? data : [];
+    } catch (err) {
+      lastError = err;
+      if (attempt < 3) {
+        await sleep(2000 * attempt);
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('بورس الان پاسخ نداد');
 }
 
 export function formatTradeDateJalali(tradeDateStr?: string | null): string {

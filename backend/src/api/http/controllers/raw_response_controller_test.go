@@ -24,6 +24,10 @@ func (m *mockRawResponseService) GetRawResponses(ctx context.Context, insCode st
 	return m.responses, nil
 }
 
+func (m *mockRawResponseService) EnsureLatestTrades(ctx context.Context, insCode string) ([]dto.RawResponseListItemDto, error) {
+	return m.responses, nil
+}
+
 func (m *mockRawResponseService) GetTradesByRawResponseID(ctx context.Context, id int64) (*dto.TradesResponseDto, error) {
 	if err, exists := m.errMap[id]; exists {
 		return nil, err
