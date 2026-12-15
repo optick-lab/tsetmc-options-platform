@@ -247,3 +247,46 @@ def test_honest_user_agent(mock_storage, test_config):
     # No cookies or spoofed Chrome/Mozilla headers
     assert "Cookie" not in sent_headers
     assert "Sec-Ch-Ua" not in sent_headers
+
+
+def test_on_retry_callback_called_for_502_and_timeout(mock_storage, test_config):
+    """Verify intermediate 502 and Timeout retries invoke on_retry callback before succeeding."""
+    retry_messages = []
+    mock_session = MagicMock()
+
+    resp_502 = MagicMock()
+    resp_502.status_code = 502
+    resp_502.text = "Bad Gateway"
+    resp_502.headers = {"Content-Type": "text/html"}
+
+    resp_200 = MagicMock()
+    resp_200.status_code = 200
+    resp_200.text = '{"tradeHistory": []}'
+    resp_200.headers = {"Content-Type": "application/json"}
+
+    mock_session.get.side_effect = [
+        resp_502,
+        requests.exceptions.ReadTimeout("timed out"),
+        resp_200,
+    ]
+
+    fetcher = PoliteFetcher(
+        config=test_config,
+        storage=mock_storage,
+        session=mock_session,
+        rate_limiter=RateLimiter(interval_seconds=0.001, sleep_fn=lambda _: None),
+        sleep_fn=lambda _: None,
+        on_retry=retry_messages.append,
+    )
+
+    outside_quiet_time = datetime(2026, 11, 24, 15, 0, 0, tzinfo=ZoneInfo("Asia/Tehran"))
+    res = fetcher.fetch(
+        endpoint="/Trade/GetTradeHistory/123/20261124/false",
+        ins_code="123",
+        now=outside_quiet_time,
+    )
+
+    assert res.record.http_status == 200
+    assert len(retry_messages) == 2
+    assert "502" in retry_messages[0]
+    assert "ReadTimeout" in retry_messages[1]
