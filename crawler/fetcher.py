@@ -151,6 +151,7 @@ class PoliteFetcher:
         session: Optional[requests.Session] = None,
         rate_limiter: Optional[RateLimiter] = None,
         sleep_fn: Callable[[float], None] = time.sleep,
+        on_retry: Optional[Callable[[str], None]] = None,
     ):
         self.config = config or CrawlerConfig.from_env()
         self.storage = storage or RawStorage(self.config)
@@ -160,6 +161,7 @@ class PoliteFetcher:
         )
         self.sleep_fn = sleep_fn
         self.session = session or requests.Session()
+        self.on_retry = on_retry
 
     def fetch(
         self,
@@ -267,6 +269,11 @@ class PoliteFetcher:
                         attempt + 1,
                         self.config.max_retries,
                     )
+                    if self.on_retry is not None:
+                        self.on_retry(
+                            f"خطای میانی HTTP {status_code}\n{endpoint}\n"
+                            f"تلاش مجدد {attempt + 1}/{self.config.max_retries} بعد از {backoff:.0f}s"
+                        )
                     self.sleep_fn(backoff)
                     continue
 
@@ -286,6 +293,11 @@ class PoliteFetcher:
                         attempt + 1,
                         self.config.max_retries,
                     )
+                    if self.on_retry is not None:
+                        self.on_retry(
+                            f"خطای میانی {exc.__class__.__name__}\n{endpoint}\n"
+                            f"تلاش مجدد {attempt + 1}/{self.config.max_retries} بعد از {backoff:.0f}s"
+                        )
                     self.sleep_fn(backoff)
                     continue
                 else:

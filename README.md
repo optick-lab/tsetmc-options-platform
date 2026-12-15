@@ -31,6 +31,17 @@ A dockerized platform for collecting, storing, and analyzing Tehran Stock Exchan
 └── docker-compose.yml # Orchestration for local development and services
 ```
 
+## Tick queue
+
+`plan-ticks` queues one `GetTradeHistory` job for every option day in `daily_prices` with `z_tot_tran > 0`. Days already stored in `raw_responses` are marked skipped. `run-queue` fetches pending jobs with one worker. Extra delay starts at `TICK_MIN_DELAY_SECONDS` (0 after the 2026-12-11 probe: eight back-to-back calls all returned HTTP 200). A timeout or error widens that gap; twenty clean replies narrow it again. A block waits `TICK_BLOCK_WAIT_SECONDS` (900) and retries the same job. Results are logged to Telegram when the bot token is set.
+
+```bash
+docker compose run --rm crawler python -m crawler plan-ticks
+docker compose run --rm crawler python -m crawler run-queue --limit 5
+```
+
+Omit `--limit` only when the full pending queue should run. That is hundreds of thousands of requests at the 300s pace.
+
 ## Workflow
 
 To maintain code quality and delivery standards, adhere to the following workflow rules:

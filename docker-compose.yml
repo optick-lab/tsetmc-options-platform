@@ -88,12 +88,18 @@ services:
       CRAWLER_QUIET_HOURS_START: ${CRAWLER_QUIET_HOURS_START:-09:00}
       CRAWLER_QUIET_HOURS_END: ${CRAWLER_QUIET_HOURS_END:-12:30}
       CRAWLER_QUIET_HOURS_TZ: ${CRAWLER_QUIET_HOURS_TZ:-Asia/Tehran}
+      TICK_MIN_DELAY_SECONDS: ${TICK_MIN_DELAY_SECONDS:-0}
+      TICK_BLOCK_WAIT_SECONDS: ${TICK_BLOCK_WAIT_SECONDS:-900}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-}
     extra_hosts:
       - "cdn.tsetmc.com:46.102.143.218"
     depends_on:
       db:
         condition: service_healthy
-    command: ["python", "-m", "crawler", "--help"]
+    restart: unless-stopped
+    command: ["python", "-m", "crawler", "run-queue"]
 
 volumes:
   pgdata:

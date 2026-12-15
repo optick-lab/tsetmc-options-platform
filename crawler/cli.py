@@ -152,7 +152,22 @@ def create_parser() -> argparse.ArgumentParser:
     ticks_parser.add_argument("--refetch", action="store_true", default=False)
     ticks_parser.add_argument("--force-light", action="store_true", default=False)
 
-    # 7. Bulk Load Ticks
+    # 7. Tick queue
+    plan_parser = subparsers.add_parser(
+        "plan-ticks",
+        help="Queue GetTradeHistory jobs for option days with z_tot_tran > 0",
+    )
+    plan_parser.add_argument("--dry-run", action="store_true", default=False)
+
+    run_parser = subparsers.add_parser(
+        "run-queue",
+        help="Run pending tick jobs one at a time; skip responses already stored",
+    )
+    run_parser.add_argument("--limit", type=int, default=None, help="Maximum pending jobs to attempt")
+    run_parser.add_argument("--refetch", action="store_true", default=False)
+    run_parser.add_argument("--force-light", action="store_true", default=False)
+
+    # 8. Bulk Load Ticks
     load_parser = subparsers.add_parser(
         "load-ticks",
         help="Bulk load stored GetTradeHistory raw responses into trade_ticks",
@@ -381,6 +396,46 @@ def run_cli(args=None, fetcher_instance: PoliteFetcher = None) -> int:
             refetch=parsed_args.refetch,
             force_light=parsed_args.force_light,
         )
+
+    elif parsed_args.command == "plan-ticks":
+        from crawler.db import get_connection
+        from crawler.tick_queue import plan_ticks
+
+        config = CrawlerConfig.from_env()
+        if parsed_args.dry_run:
+            print("DRY-RUN: plan-ticks would insert tick jobs from daily_prices where z_tot_tran > 0")
+            return 0
+        conn = get_connection(config)
+        try:
+            counts = plan_ticks(conn, config.base_url)
+        finally:
+            conn.close()
+        print("==================================================")
+        print("Tick plan")
+        print(f"  Inserted this run: {counts.get('inserted', 0)}")
+        for status in ("pending", "skipped", "done", "empty", "error"):
+            if status in counts:
+                print(f"  {status}: {counts[status]}")
+        print("==================================================")
+        return 0
+
+    elif parsed_args.command == "run-queue":
+        from crawler.db import get_connection
+        from crawler.tick_queue import run_queue
+
+        config = CrawlerConfig.from_env()
+        fetcher = fetcher_instance or PoliteFetcher(config=config)
+        conn = get_connection(config)
+        try:
+            return run_queue(
+                conn,
+                fetcher,
+                limit=parsed_args.limit,
+                refetch=parsed_args.refetch,
+                force_light=parsed_args.force_light,
+            )
+        finally:
+            conn.close()
 
     elif parsed_args.command == "load-ticks":
         from crawler.loader import run_load_ticks
