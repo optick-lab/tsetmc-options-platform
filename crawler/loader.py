@@ -117,7 +117,7 @@ def run_load_ticks(config: Optional[CrawlerConfig] = None, ins_code: Optional[st
                     """
                     SELECT id, endpoint, ins_code, body
                     FROM raw_responses
-                    WHERE endpoint LIKE '/Trade/GetTradeHistory/%'
+                    WHERE endpoint LIKE '/Trade/GetTradeHistory/%%'
                       AND http_status = 200
                       AND is_blocked = false
                       AND ins_code = %s

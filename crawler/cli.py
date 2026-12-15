@@ -174,6 +174,26 @@ def create_parser() -> argparse.ArgumentParser:
     )
     load_parser.add_argument("--ins-code", default=None)
 
+    # 9. Build Candles (1m, 5m, 15m, 1h)
+    candles_parser = subparsers.add_parser(
+        "build-candles",
+        help="Aggregate clean trade_ticks into OHLCV candles (1m, 5m, 15m, 1h)",
+    )
+    candles_parser.add_argument("--ins-code", default=None)
+    candles_parser.add_argument(
+        "--timeframe",
+        choices=["1m", "5m", "15m", "1h"],
+        default=None,
+        help="Build only a single timeframe (default: all 4)",
+    )
+
+    # 10. Build Option Tick Stream (As-Of Join)
+    stream_parser = subparsers.add_parser(
+        "build-stream",
+        help="Build unified option_tick_stream with zero-lookahead as-of join to underlying ticks",
+    )
+    stream_parser.add_argument("--ins-code", default=None)
+
     return parser
 
 
@@ -442,6 +462,22 @@ def run_cli(args=None, fetcher_instance: PoliteFetcher = None) -> int:
 
         config = CrawlerConfig.from_env()
         return run_load_ticks(config=config, ins_code=parsed_args.ins_code)
+
+    elif parsed_args.command == "build-candles":
+        from crawler.candles import run_build_candles
+
+        config = CrawlerConfig.from_env()
+        return run_build_candles(
+            config=config,
+            ins_code=parsed_args.ins_code,
+            timeframe=parsed_args.timeframe,
+        )
+
+    elif parsed_args.command == "build-stream":
+        from crawler.asof_join import run_build_stream
+
+        config = CrawlerConfig.from_env()
+        return run_build_stream(config=config, ins_code=parsed_args.ins_code)
 
     return 0
 
