@@ -104,55 +104,81 @@ def bulk_insert_trade_ticks(conn, rows: List[Tuple[Any, ...]]) -> int:
     return inserted
 
 
-def run_load_ticks(config: Optional[CrawlerConfig] = None, ins_code: Optional[str] = None) -> int:
+def run_load_ticks(config: Optional[CrawlerConfig] = None, ins_code: Optional[str] = None, batch_size: int = 1000) -> int:
     """
-    Loads all stored HTTP 200 GetTradeHistory responses from raw_responses into trade_ticks.
+    Loads all stored HTTP 200 GetTradeHistory responses from raw_responses into trade_ticks
+    in memory-safe keyset-paginated batches.
     """
     cfg = config or CrawlerConfig.from_env()
     conn = get_connection(cfg)
     try:
-        with conn.cursor() as cur:
-            if ins_code:
-                cur.execute(
-                    """
-                    SELECT id, endpoint, ins_code, body
-                    FROM raw_responses
-                    WHERE endpoint LIKE '/Trade/GetTradeHistory/%%'
-                      AND http_status = 200
-                      AND is_blocked = false
-                      AND ins_code = %s
-                    ORDER BY id ASC;
-                    """,
-                    (ins_code.strip(),),
-                )
-            else:
-                cur.execute(
-                    """
-                    SELECT id, endpoint, ins_code, body
-                    FROM raw_responses
-                    WHERE endpoint LIKE '/Trade/GetTradeHistory/%'
-                      AND http_status = 200
-                      AND is_blocked = false
-                    ORDER BY id ASC;
-                    """
-                )
-            responses = cur.fetchall()
-
+        total_responses = 0
         total_rows_parsed = 0
         total_inserted = 0
+        last_id = 0
 
-        for raw_id, endpoint, col_ins_code, body in responses:
-            code, trade_date_iso = extract_ins_code_and_date(endpoint, col_ins_code)
-            if not code or not trade_date_iso:
-                continue
-            rows = parse_trade_ticks_rows(body, code, trade_date_iso)
-            total_rows_parsed += len(rows)
-            inserted = bulk_insert_trade_ticks(conn, rows)
-            total_inserted += inserted
+        while True:
+            with conn.cursor() as cur:
+                if ins_code:
+                    cur.execute(
+                        """
+                        SELECT id, endpoint, ins_code, body
+                        FROM raw_responses
+                        WHERE id > %s
+                          AND endpoint LIKE '/Trade/GetTradeHistory/%%'
+                          AND http_status = 200
+                          AND is_blocked = false
+                          AND ins_code = %s
+                        ORDER BY id ASC
+                        LIMIT %s;
+                        """,
+                        (last_id, ins_code.strip(), batch_size),
+                    )
+                else:
+                    cur.execute(
+                        """
+                        SELECT id, endpoint, ins_code, body
+                        FROM raw_responses
+                        WHERE id > %s
+                          AND endpoint LIKE '/Trade/GetTradeHistory/%%'
+                          AND http_status = 200
+                          AND is_blocked = false
+                        ORDER BY id ASC
+                        LIMIT %s;
+                        """,
+                        (last_id, batch_size),
+                    )
+                responses = cur.fetchall()
+
+            if not responses:
+                break
+
+            batch_rows: List[Tuple[Any, ...]] = []
+            for raw_id, endpoint, col_ins_code, body in responses:
+                last_id = raw_id
+                total_responses += 1
+                code, trade_date_iso = extract_ins_code_and_date(endpoint, col_ins_code)
+                if not code or not trade_date_iso:
+                    continue
+                rows = parse_trade_ticks_rows(body, code, trade_date_iso)
+                total_rows_parsed += len(rows)
+                batch_rows.extend(rows)
+
+            if batch_rows:
+                total_inserted += bulk_insert_trade_ticks(conn, batch_rows)
+
+            if total_responses % 5000 == 0:
+                logger.info(
+                    "load-ticks progress: %d responses scanned, %d ticks parsed, %d inserted (last_id=%d)",
+                    total_responses,
+                    total_rows_parsed,
+                    total_inserted,
+                    last_id,
+                )
 
         print("==================================================")
         print("Load-Ticks Summary:")
-        print(f"  Raw responses scanned: {len(responses)}")
+        print(f"  Raw responses scanned: {total_responses}")
         print(f"  Total ticks parsed:    {total_rows_parsed}")
         print(f"  New ticks inserted:    {total_inserted}")
         print("==================================================")
