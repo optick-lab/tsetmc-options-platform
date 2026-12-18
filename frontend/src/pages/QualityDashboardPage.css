@@ -37,7 +37,7 @@
   gap: var(--space-16);
 }
 
-.kpi-card {
+.quality-page .kpi-card {
   background-color: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-16);
@@ -48,28 +48,28 @@
   gap: 8px;
 }
 
-.kpi-label {
+.quality-page .kpi-label {
   font-size: 0.85rem;
   color: var(--text-2);
   font-weight: 500;
 }
 
-.kpi-value {
+.quality-page .kpi-value {
   font-size: 1.55rem;
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
-.kpi-value.accent {
+.quality-page .kpi-value.accent {
   color: var(--orange);
 }
 
-.kpi-value.success {
+.quality-page .kpi-value.success {
   color: var(--success);
 }
 
-.kpi-sub {
+.quality-page .kpi-sub {
   font-size: 0.8rem;
   color: var(--text-2);
 }
