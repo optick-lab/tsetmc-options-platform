@@ -26,6 +26,7 @@ func RegisterRoutes(router *gin.Engine) {
 	rawResponseController := controllers.NewRawResponseController()
 	dayUniverseController := controllers.NewDayUniverseController()
 	dailyBarsController := controllers.NewDailyBarsController()
+	marketController := controllers.NewMarketController()
 
 	v1 := router.Group("/api/v1")
 	{
@@ -47,5 +48,9 @@ func RegisterRoutes(router *gin.Engine) {
 		v1.POST("/raw-responses/sync", rawResponseController.Sync)
 		v1.GET("/raw-responses/:id/trades", rawResponseController.GetTrades)
 		v1.HEAD("/raw-responses/:id/trades", rawResponseController.GetTrades)
+		v1.GET("/quality/latest", marketController.LatestQualityReport)
+		v1.GET("/instruments/:ins_code/daily", marketController.GetDailyPrices)
+		v1.GET("/instruments/:ins_code/candles", marketController.GetCandles)
+		v1.GET("/instruments/:ins_code/ticks", marketController.GetTicks)
 	}
 }
