@@ -194,6 +194,12 @@ def create_parser() -> argparse.ArgumentParser:
     )
     stream_parser.add_argument("--ins-code", default=None)
 
+    # 11. Data Quality Report
+    subparsers.add_parser(
+        "quality-report",
+        help="Compute Phase 1 data quality metrics and persist into data_quality_reports",
+    )
+
     return parser
 
 
@@ -478,6 +484,12 @@ def run_cli(args=None, fetcher_instance: PoliteFetcher = None) -> int:
 
         config = CrawlerConfig.from_env()
         return run_build_stream(config=config, ins_code=parsed_args.ins_code)
+
+    elif parsed_args.command == "quality-report":
+        from crawler.quality import run_quality_report
+
+        config = CrawlerConfig.from_env()
+        return run_quality_report(config=config)
 
     return 0
 
