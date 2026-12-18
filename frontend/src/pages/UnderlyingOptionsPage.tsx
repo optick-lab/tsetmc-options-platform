@@ -187,7 +187,7 @@ export function UnderlyingOptionsPage() {
                     <tr
                       key={opt.id}
                       className={`clickable-row ${expired ? 'expired-option-row' : ''}`}
-                      onClick={() => navigate(`/trades?ins_code=${opt.ins_code}`)}
+                      onClick={() => navigate(`/instruments/${opt.ins_code}`)}
                     >
                       <td className="symbol-cell">
                         <span className={expired ? 'expired-strike-text' : ''}>{opt.symbol}</span>
@@ -203,7 +203,7 @@ export function UnderlyingOptionsPage() {
                       </td>
                       <td className="strike-cell">{formatPrice(opt.strike_price)}</td>
                       <td className="date-cell">{toJalaliDate(opt.end_date)}</td>
-                      <td className="row-hint">ریزمعاملات</td>
+                      <td className="row-hint">نمودار و تیک</td>
                     </tr>
                     );
                   })}

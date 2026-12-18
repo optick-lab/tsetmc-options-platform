@@ -4,6 +4,7 @@ import { UnderlyingAssetsPage } from './pages/UnderlyingAssetsPage';
 import { UnderlyingOptionsPage } from './pages/UnderlyingOptionsPage';
 import { RawTradesPage } from './pages/RawTradesPage';
 import { QualityDashboardPage } from './pages/QualityDashboardPage';
+import { InstrumentDetailPage } from './pages/InstrumentDetailPage';
 
 export function App() {
   return (
@@ -15,6 +16,7 @@ export function App() {
           <Route path="/underlyings/:id/options" element={<UnderlyingOptionsPage />} />
           <Route path="/trades" element={<RawTradesPage />} />
           <Route path="/quality" element={<QualityDashboardPage />} />
+          <Route path="/instruments/:insCode" element={<InstrumentDetailPage />} />
         </Routes>
       </Layout>
     </BrowserRouter>

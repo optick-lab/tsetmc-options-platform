@@ -1,0 +1,99 @@
+.instrument-detail-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  direction: rtl;
+}
+
+.instrument-header-card {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-16);
+  padding: var(--space-24);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.instrument-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+}
+
+.instrument-header-row h1 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.tf-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.tf-btn {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-family: var(--font-family-sans);
+  cursor: pointer;
+}
+
+.tf-btn.active {
+  background-color: var(--orange);
+  color: #ffffff;
+  border-color: var(--orange);
+}
+
+.chart-card {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-16);
+  padding: var(--space-24);
+  box-shadow: var(--shadow-card);
+}
+
+.chart-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.chart-hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+  padding: 10px 16px;
+  border-radius: var(--radius-12);
+  background-color: var(--page);
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+
+.chart-hud strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.candle-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.detail-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-16) var(--space-24) 0 var(--space-24);
+}
