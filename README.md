@@ -1,55 +1,106 @@
 # TSETMC Options Platform
 
-A dockerized platform for collecting, storing, and analyzing Tehran Stock Exchange (TSETMC) option-market tick data. The system provides a modular architecture with an automated data ingestion pipeline, a high-performance Go backend with PostgreSQL storage, and a TypeScript/React frontend dashboard for monitoring and data exploration.
+A dockerized platform for collecting, cleaning, storing, and analyzing Tehran Stock Exchange (TSETMC) option-market tick data across 25 underlying assets (from 1402 to present). The system combines a polite Python crawler & ETL pipeline, a Go REST API with PostgreSQL storage, and a Persian RTL React/TypeScript web application.
 
-## Quick Start
+---
+
+## Quick Start (Docker)
 
 1. Copy the example environment file:
    ```bash
    cp .env.example .env
    ```
-2. Build and start all services via Docker Compose:
+2. Build and start the database, backend, and frontend:
    ```bash
-   docker compose up -d --build
+   docker compose up -d --build db backend frontend
    ```
-3. Open the frontend in your browser:
-   [http://localhost:3080](http://localhost:3080)
+3. *(Optional, for a fresh machine without crawling)* Load the verified sample dataset so you can explore the full UI immediately:
+   ```bash
+   docker compose run --rm crawler python -m crawler seed-demo
+   ```
+4. Open the web application:
+   - **Frontend (Persian RTL):** [http://localhost:3080](http://localhost:3080)
+   - **Data Quality Dashboard:** [http://localhost:3080/quality](http://localhost:3080/quality)
+   - **Backend Health:** [http://localhost:8085/api/v1/health](http://localhost:8085/api/v1/health)
+   - **Database Health:** [http://localhost:8085/api/v1/health/db](http://localhost:8085/api/v1/health/db)
+5. Stop all services:
+   ```bash
+   docker compose down
+   ```
 
-4. Verify backend health endpoints:
-   - Application health: [http://localhost:8085/api/v1/health](http://localhost:8085/api/v1/health)
-   - Database health: [http://localhost:8085/api/v1/health/db](http://localhost:8085/api/v1/health/db)
+---
 
 ## Folder Layout
 
 ```text
-├── backend/       # Go REST API service, migrations, and CLI commands
-├── frontend/      # React + TypeScript + Vite SPA dashboard
-├── crawler/       # Python tick data crawler (added in later cards)
-├── docs/          # Platform documentation and guides (cookbook in E1-1)
-├── infra/         # Infrastructure configurations and deployment assets
+├── backend/       # Go (Gin + GORM) REST API, embedded SQL migrations, and CLI
+├── frontend/      # React + TypeScript + Vite RTL web app (Vazirmatn font)
+├── crawler/       # Python polite fetcher, durable tick queue, candle/as-of ETL, QC
+├── docs/          # API docs, DB schema, TSETMC cookbook, verified raw samples
+├── infra/         # Infrastructure assets
 ├── .github/       # GitHub Actions CI workflows and PR templates
-└── docker-compose.yml # Orchestration for local development and services
+└── docker-compose.yml
 ```
 
-## Tick queue
+---
 
-`plan-ticks` queues one `GetTradeHistory` job for every option day in `daily_prices` with `z_tot_tran > 0`. Days already stored in `raw_responses` are marked skipped. `run-queue` fetches pending jobs with one worker. Extra delay starts at `TICK_MIN_DELAY_SECONDS` (0 after the 2026-12-11 probe: eight back-to-back calls all returned HTTP 200). A timeout or error widens that gap; twenty clean replies narrow it again. A block waits `TICK_BLOCK_WAIT_SECONDS` (900) and retries the same job. Results are logged to Telegram when the bot token is set.
+## Data Pipeline Commands
+
+All network requests go through `PoliteFetcher` (single worker, honest `User-Agent`, raw-first storage in `raw_responses`, automatic block pause/stop, and resumability).
 
 ```bash
+# 1. Discover active option contracts & resolve underlying insCodes
+docker compose run --rm crawler python -m crawler discover-options
+
+# 2. Discover expired option contracts (from 1402/01/01)
+docker compose run --rm crawler python -m crawler discover-expired
+
+# 3. Fetch daily OHLCV history (GetClosingPriceDailyList) into daily_prices
+docker compose run --rm crawler python -m crawler fetch-daily --all-underlyings --all-options
+
+# 4. Plan and run the durable tick queue (only days with z_tot_tran > 0)
 docker compose run --rm crawler python -m crawler plan-ticks
-docker compose run --rm crawler python -m crawler run-queue --limit 5
+docker compose run --rm crawler python -m crawler run-queue
+
+# 5. Bulk-load raw GetTradeHistory JSON into trade_ticks (idempotent)
+docker compose run --rm crawler python -m crawler load-ticks
+
+# 6. Build 1m, 5m, 15m, and 1h OHLCV candles from clean ticks
+docker compose run --rm crawler python -m crawler build-candles
+
+# 7. Build zero-lookahead as-of joined option_tick_stream
+docker compose run --rm crawler python -m crawler build-stream
+
+# 8. Generate and persist the Phase 1 Data Quality Report
+docker compose run --rm crawler python -m crawler quality-report
 ```
 
-Omit `--limit` only when the full pending queue should run. That is hundreds of thousands of requests at the 300s pace.
+---
 
-## Workflow
+## Running Tests
 
-To maintain code quality and delivery standards, adhere to the following workflow rules:
-- **No Direct Push to `main`**: All changes must go through feature branches and pull requests.
-- **Branch Naming**: Use the format `<card-id>-<desc>` (e.g., `E6-1-repo-skeleton`).
-- **Commit Messages**: Follow conventional commits: `type(scope): message` (e.g., `feat(backend): add health endpoints`).
-- **Pull Requests**: Open a PR using the provided PR template, conduct self-review, and ensure CI checks are green before merging.
+```bash
+# Python crawler & ETL tests (mocked HTTP, no sleeps)
+crawler/.venv/bin/pytest
+
+# Go backend unit tests
+(cd backend && go test ./...)
+
+# Frontend lint and production build
+(cd frontend && npm run lint && npm run build)
+```
+
+---
+
+## Documentation
+
+- [TSETMC API Cookbook](docs/cookbook.md)
+- [Database Schema & Data Dictionary](docs/db-schema.md)
+- [REST API Reference](docs/api.md)
+- [Crawler Architecture & Politeness Guide](docs/crawler.md)
+
+---
 
 ## AI Usage Disclosure
 
-An AI coding agent was used for initial repository scaffolding, boilerplate generation, and configuration setup. The author thoroughly reviewed, tested, and understands all code within this repository. Core domain components including crawler routines, contract registry logic, and quality control (QC) checks are authored and verified by the platform author.
+AI coding assistants were used during development for scaffolding, boilerplate generation, SQL/ETL optimization, frontend styling, and unit test authoring. All architectural decisions, TSETMC endpoint verification, data quality checks, and code reviews were directed, verified, and understood by the project author.

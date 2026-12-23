@@ -311,3 +311,27 @@ Parses the stored raw JSON payload of a `GetTradeHistory` response and returns i
 ##### Error Responses
 - **`404 Not Found`**: Returned when `:id` does not exist in `raw_responses`.
 - **`400 Bad Request`**: Returned when `:id` is not a positive integer, or when the endpoint of the record is not a `GetTradeHistory` response.
+
+
+---
+
+### 4. Data Quality & Market Data (Candles, Daily Prices, Clean Ticks)
+
+#### `GET /api/v1/quality/latest`
+Returns the most recent persisted Phase 1 data quality report from `data_quality_reports`, including underlying/option registry counts, tick coverage vs trading calendar, exact daily reconciliation rate, canceled/invalid tick counts, and zero-lookahead verification for `option_tick_stream`.
+
+#### `GET /api/v1/instruments/:ins_code/daily`
+Returns daily OHLCV and volume history from `daily_prices` ordered by `trade_date DESC`.
+- **Query Params:** `limit` (default `120`, max `1000`).
+
+#### `GET /api/v1/instruments/:ins_code/candles`
+Returns aggregated OHLCV candles from `candles` ordered chronologically (`bucket_start_utc ASC`) for charting.
+- **Query Params:**
+  - `timeframe`: one of `1m`, `5m`, `15m`, `1h` (default `5m`).
+  - `limit`: default `200`, max `2000`.
+
+#### `GET /api/v1/instruments/:ins_code/ticks`
+Returns clean parsed trade ticks from `trade_ticks` ordered by `ts_utc DESC, n_tran DESC`.
+- **Query Params:**
+  - `date`: optional ISO date filter (`YYYY-MM-DD`).
+  - `limit`: default `500`, max `2000`.

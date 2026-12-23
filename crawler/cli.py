@@ -200,6 +200,12 @@ def create_parser() -> argparse.ArgumentParser:
         help="Compute Phase 1 data quality metrics and persist into data_quality_reports",
     )
 
+    # 12. Demo Seeder
+    subparsers.add_parser(
+        "seed-demo",
+        help="Load verified sample fixtures from docs/samples/ into PostgreSQL for quick demo",
+    )
+
     return parser
 
 
@@ -490,6 +496,12 @@ def run_cli(args=None, fetcher_instance: PoliteFetcher = None) -> int:
 
         config = CrawlerConfig.from_env()
         return run_quality_report(config=config)
+
+    elif parsed_args.command == "seed-demo":
+        from crawler.seed_demo import run_seed_demo
+
+        config = CrawlerConfig.from_env()
+        return run_seed_demo(config=config)
 
     return 0
 
