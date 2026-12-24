@@ -1,0 +1,134 @@
+.research-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  direction: rtl;
+}
+
+.research-page .research-hero {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-16);
+  padding: var(--space-24);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+}
+
+.research-page .research-hero h1 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.research-page .research-hero p {
+  margin: 6px 0 0 0;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.research-page .ua-select {
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background-color: var(--surface);
+  font-family: var(--font-family-sans);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.research-page .research-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: var(--space-12);
+}
+
+.research-page .r-kpi {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-16);
+  padding: var(--space-16);
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.research-page .r-kpi-label {
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+
+.research-page .r-kpi-val {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.research-page .r-kpi-val.orange {
+  color: var(--orange);
+}
+
+.research-page .r-kpi-val.blue {
+  color: var(--blue-deep);
+}
+
+.research-page .chart-section {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-16);
+  padding: var(--space-24);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.research-page .chart-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+.research-page .chart-section-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.research-page .legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+
+.research-page .legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.research-page .legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.research-page .svg-plot {
+  width: 100%;
+  height: auto;
+  display: block;
+}

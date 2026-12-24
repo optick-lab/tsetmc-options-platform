@@ -206,6 +206,24 @@ def create_parser() -> argparse.ArgumentParser:
         help="Load verified sample fixtures from docs/samples/ into PostgreSQL for quick demo",
     )
 
+    # 13. Phase 2: Implied Volatility & Realized Volatility Engine
+    iv_parser = subparsers.add_parser(
+        "compute-iv",
+        help="Compute Black-Scholes IV and forward Realized Volatility into iv_snapshots",
+    )
+    iv_parser.add_argument(
+        "--risk-free-rate",
+        type=float,
+        default=0.30,
+        help="Annual risk-free interest rate (default: 0.30 = 30%%)",
+    )
+    iv_parser.add_argument(
+        "--dividend-yield",
+        type=float,
+        default=0.0,
+        help="Annual continuous dividend yield (default: 0.0)",
+    )
+
     return parser
 
 
@@ -502,6 +520,16 @@ def run_cli(args=None, fetcher_instance: PoliteFetcher = None) -> int:
 
         config = CrawlerConfig.from_env()
         return run_seed_demo(config=config)
+
+    elif parsed_args.command == "compute-iv":
+        from crawler.iv_engine import run_compute_iv
+
+        config = CrawlerConfig.from_env()
+        return run_compute_iv(
+            config=config,
+            risk_free_rate=parsed_args.risk_free_rate,
+            dividend_yield=parsed_args.dividend_yield,
+        )
 
     return 0
 

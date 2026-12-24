@@ -27,6 +27,7 @@ func RegisterRoutes(router *gin.Engine) {
 	dayUniverseController := controllers.NewDayUniverseController()
 	dailyBarsController := controllers.NewDailyBarsController()
 	marketController := controllers.NewMarketController()
+	researchController := controllers.NewResearchController()
 
 	v1 := router.Group("/api/v1")
 	{
@@ -52,5 +53,7 @@ func RegisterRoutes(router *gin.Engine) {
 		v1.GET("/instruments/:ins_code/daily", marketController.GetDailyPrices)
 		v1.GET("/instruments/:ins_code/candles", marketController.GetCandles)
 		v1.GET("/instruments/:ins_code/ticks", marketController.GetTicks)
+		v1.GET("/research/iv-smile", researchController.GetIVSmile)
+		v1.GET("/research/iv-vs-rv", researchController.GetIVvsRV)
 	}
 }

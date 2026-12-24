@@ -37,6 +37,12 @@ export function Layout({ children }: LayoutProps) {
             >
               گزارش کیفیت
             </NavLink>
+            <NavLink
+              to="/research"
+              className={({ isActive }) => `nav-pill ${isActive ? 'active' : ''}`}
+            >
+              نوسان ضمنی (IV)
+            </NavLink>
           </nav>
 
           <div className="source-chip" title="cdn.tsetmc.com">
